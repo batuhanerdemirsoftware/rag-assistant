@@ -1,0 +1,15 @@
+# Default gitleaks rules, plus the explicit, documented exceptions of this repo.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Placeholder credentials that are not secrets"
+regexes = [
+  '''change-me-[a-z]+''',
+  '''ci-only-[a-z]+''',
+]
+
+[[allowlists]]
+description = "Public SHA-256 pins of model files (the key 'tokenizer.json' trips generic-api-key)"
+regexTarget = "line"
+regexes = ['''^\s*"[\w./-]+": "[0-9a-f]{64}",$''']

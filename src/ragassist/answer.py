@@ -1,0 +1,299 @@
+"""Answer a question: retrieve, gate on confidence, ask the model, check, log.
+
+Every path ends in a definite result: an answer whose sentences carry citations, or a
+refusal ("I can't confirm that") with a machine-readable reason and an escalation offer.
+Model outages, invalid output and an exhausted budget are refusals, not server errors.
+"""
+
+from __future__ import annotations
+
+import random
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import Engine, insert, text
+
+from ragassist.config import Settings
+from ragassist.db.tables import Question
+from ragassist.guard import InvalidOutputError, Reason, check_draft, parse_draft
+from ragassist.llm.base import Completion, LlmError, Prompt, Provider, TransientLlmError
+from ragassist.llm.prompt import build_prompt
+from ragassist.logging import get_logger
+from ragassist.models import Embedder, Reranker
+from ragassist.retrieval import Candidate, retrieve
+from ragassist.text import clean
+
+log = get_logger(__name__)
+REFUSAL = "I can't confirm that from the documents I have access to."
+
+_RESERVE = text(
+    """
+    INSERT INTO rag.llm_usage AS u (day, tokens)
+    SELECT :day, :n WHERE :n <= :budget
+    ON CONFLICT (day) DO UPDATE SET tokens = u.tokens + :n
+     WHERE u.tokens + :n <= :budget
+    RETURNING u.tokens
+    """
+)
+_ADJUST = text("UPDATE rag.llm_usage SET tokens = greatest(0, tokens + :delta) WHERE day = :day")
+
+
+class QuestionError(ValueError):
+    """The question itself is unusable (empty or too long). Safe to show to the user."""
+
+
+@dataclass(frozen=True)
+class Citation:
+    """A source shown under an answer, numbered in order of first use."""
+
+    number: int
+    chunk_id: int
+    document_id: int
+    label: str
+    text: str
+
+
+@dataclass(frozen=True)
+class AnswerSentence:
+    """One sentence of the answer and the citation numbers it relies on."""
+
+    text: str
+    citations: list[int]
+
+
+@dataclass
+class AnswerResult:
+    """What the chat shows, and what is stored in `rag.questions`."""
+
+    outcome: str  # "answered" | "refused"
+    message: str
+    reason: Reason | None = None
+    detail: str = ""
+    sentences: list[AnswerSentence] = field(default_factory=list)
+    citations: list[Citation] = field(default_factory=list)
+    top_score: float | None = None
+    retrieved: list[Candidate] = field(default_factory=list)
+    question_id: int | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+    def to_json(self) -> dict[str, Any]:
+        """Return the API representation (no internal scores of other chunks)."""
+        return {
+            "question_id": self.question_id,
+            "outcome": self.outcome,
+            "message": self.message,
+            "reason": self.reason.value if self.reason else None,
+            "sentences": [{"text": s.text, "citations": s.citations} for s in self.sentences],
+            "citations": [
+                {
+                    "number": c.number,
+                    "chunk_id": c.chunk_id,
+                    "document_id": c.document_id,
+                    "source": c.label,
+                    "text": c.text,
+                }
+                for c in self.citations
+            ],
+            "escalation_offered": self.outcome == "refused",
+        }
+
+
+def complete_with_retries(
+    provider: Provider,
+    prompt: Prompt,
+    settings: Settings,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Completion:
+    """Call the provider, retrying transient errors with exponential back-off and jitter.
+
+    Re-raises the last transient error once `LLM_MAX_RETRIES` retries are used up;
+    permanent errors are not retried.
+    """
+    attempt = 0
+    while True:
+        attempt += 1
+        try:
+            return provider.complete(prompt, settings.llm_max_output_tokens)
+        except TransientLlmError:
+            if attempt > settings.llm_max_retries:
+                raise
+            delay = min(
+                settings.llm_backoff_max_seconds,
+                settings.llm_backoff_base_seconds * 2 ** (attempt - 1),
+            )
+            sleep(delay * random.uniform(0.5, 1.0))  # noqa: S311 - jitter, not crypto
+
+
+class Assistant:
+    """The question-answering pipeline. Thread-safe: it holds no per-request state."""
+
+    def __init__(
+        self,
+        engine: Engine,
+        embedder: Embedder,
+        reranker: Reranker,
+        provider: Provider,
+        settings: Settings,
+        *,
+        enforce_budget: bool = True,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self.engine = engine
+        self.embedder = embedder
+        self.reranker = reranker
+        self.provider = provider
+        self.settings = settings
+        self.enforce_budget = enforce_budget
+        self.sleep = sleep
+
+    def ask(self, question: str, *, record: bool = True) -> AnswerResult:
+        """Answer one question; `record=False` skips the question log (used by the eval)."""
+        question = " ".join(clean(question).split())
+        if not question:
+            raise QuestionError("the question is empty")
+        if len(question) > self.settings.max_question_chars:
+            raise QuestionError(
+                f"the question is longer than {self.settings.max_question_chars} characters"
+            )
+        started = time.monotonic()
+        result = self._answer(question)
+        if record:
+            result.question_id = self._record(question, result, started)
+        log.info(
+            "question.done",
+            question_id=result.question_id,
+            outcome=result.outcome,
+            reason=result.reason,
+            top_score=None if result.top_score is None else round(result.top_score, 2),
+            latency_ms=int((time.monotonic() - started) * 1000),
+        )
+        return result
+
+    def _answer(self, question: str) -> AnswerResult:
+        s = self.settings
+        with self.engine.begin() as conn:
+            found = retrieve(
+                conn,
+                question,
+                self.embedder,
+                self.reranker,
+                candidates=s.retrieval_candidates,
+                rerank=s.rerank_candidates,
+            )
+        if not found:
+            return _refuse(Reason.EMPTY_INDEX, found)
+        if found[0].score < s.min_rerank_score:
+            return _refuse(Reason.LOW_RETRIEVAL_SCORE, found)
+        sources = [c for c in found if c.score >= s.min_rerank_score][: s.context_chunks]
+        prompt = build_prompt(question, sources)
+
+        reserved = len(prompt.system + prompt.user) // 4 + s.llm_max_output_tokens
+        if self.enforce_budget and not self._reserve(reserved):
+            return _refuse(Reason.BUDGET_EXHAUSTED, found)
+        try:
+            completion = complete_with_retries(self.provider, prompt, s, self.sleep)
+        except LlmError as exc:
+            if self.enforce_budget:
+                self._adjust(-reserved)
+            log.warning("llm.failed", provider=self.provider.name, error=str(exc))
+            return _refuse(Reason.LLM_UNAVAILABLE, found)
+        if self.enforce_budget:
+            self._adjust(completion.input_tokens + completion.output_tokens - reserved)
+
+        try:
+            draft = parse_draft(completion.text)
+        except InvalidOutputError:
+            return _refuse(Reason.INVALID_MODEL_OUTPUT, found, completion=completion)
+        verdict = check_draft(draft, sources, s.min_sentence_support)
+        if verdict.reason is not None:
+            return _refuse(verdict.reason, found, verdict.detail, completion)
+
+        numbering: dict[int, int] = {}  # source index (1-based) -> citation number
+        out: list[AnswerSentence] = []
+        for sentence in draft.sentences:
+            refs = [numbering.setdefault(n, len(numbering) + 1) for n in sentence.sources]
+            out.append(AnswerSentence(sentence.text.strip(), sorted(set(refs))))
+        citations = [
+            Citation(
+                number,
+                sources[n - 1].chunk_id,
+                sources[n - 1].document_id,
+                sources[n - 1].label,
+                sources[n - 1].text,
+            )
+            for n, number in numbering.items()
+        ]
+        return AnswerResult(
+            outcome="answered",
+            message=" ".join(s.text for s in out),
+            sentences=out,
+            citations=citations,
+            top_score=found[0].score,
+            retrieved=found,
+            input_tokens=completion.input_tokens,
+            output_tokens=completion.output_tokens,
+        )
+
+    def _reserve(self, tokens: int) -> bool:
+        """Reserve worst-case tokens for one call; False if today's budget would be exceeded."""
+        with self.engine.begin() as conn:
+            row = conn.execute(
+                _RESERVE,
+                {
+                    "day": datetime.now(UTC).date(),
+                    "n": tokens,
+                    "budget": self.settings.llm_daily_token_budget,
+                },
+            ).first()
+        return row is not None
+
+    def _adjust(self, delta: int) -> None:
+        if delta:
+            with self.engine.begin() as conn:
+                conn.execute(_ADJUST, {"day": datetime.now(UTC).date(), "delta": delta})
+
+    def _record(self, question: str, result: AnswerResult, started: float) -> int:
+        with self.engine.begin() as conn:
+            return int(
+                conn.execute(
+                    insert(Question)
+                    .values(
+                        question=question,
+                        outcome=result.outcome,
+                        reason=result.reason.value if result.reason else None,
+                        answer=result.message if result.outcome == "answered" else None,
+                        citations=[
+                            {"number": c.number, "chunk_id": c.chunk_id, "source": c.label}
+                            for c in result.citations
+                        ],
+                        top_score=result.top_score,
+                        provider=self.provider.name,
+                        input_tokens=result.input_tokens,
+                        output_tokens=result.output_tokens,
+                        latency_ms=int((time.monotonic() - started) * 1000),
+                    )
+                    .returning(Question.id)
+                ).scalar_one()
+            )
+
+
+def _refuse(
+    reason: Reason,
+    found: list[Candidate],
+    detail: str = "",
+    completion: Completion | None = None,
+) -> AnswerResult:
+    return AnswerResult(
+        outcome="refused",
+        message=REFUSAL,
+        reason=reason,
+        detail=detail,
+        top_score=found[0].score if found else None,
+        retrieved=found,
+        input_tokens=completion.input_tokens if completion else 0,
+        output_tokens=completion.output_tokens if completion else 0,
+    )

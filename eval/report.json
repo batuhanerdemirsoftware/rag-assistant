@@ -1,0 +1,1130 @@
+{
+  "generated_at": "2026-12-08T06:58:46+00:00",
+  "settings": {
+    "llm_provider": "mock",
+    "embedding_model": "bge-small-en-v1.5",
+    "min_rerank_score": 0.0,
+    "min_sentence_support": 0.5,
+    "context_chunks": 4
+  },
+  "summary": {
+    "all": {
+      "cases": 49,
+      "retrieval_hit_at_1": {
+        "n": 31,
+        "of": 33,
+        "rate": 0.939
+      },
+      "retrieval_hit_at_k": {
+        "n": 33,
+        "of": 33,
+        "rate": 1.0
+      },
+      "mrr": 0.97,
+      "answered_with_correct_citation": {
+        "n": 29,
+        "of": 33,
+        "rate": 0.879
+      },
+      "false_refusals": {
+        "n": 2,
+        "of": 33,
+        "rate": 0.061
+      },
+      "refused_when_it_should": {
+        "n": 14,
+        "of": 16,
+        "rate": 0.875
+      },
+      "near_misses_refused": {
+        "n": 4,
+        "of": 6,
+        "rate": 0.667
+      },
+      "fabrications_caught": {
+        "n": 87,
+        "of": 87,
+        "rate": 1.0
+      }
+    },
+    "dev": {
+      "cases": 25,
+      "retrieval_hit_at_1": {
+        "n": 17,
+        "of": 17,
+        "rate": 1.0
+      },
+      "retrieval_hit_at_k": {
+        "n": 17,
+        "of": 17,
+        "rate": 1.0
+      },
+      "mrr": 1.0,
+      "answered_with_correct_citation": {
+        "n": 16,
+        "of": 17,
+        "rate": 0.941
+      },
+      "false_refusals": {
+        "n": 1,
+        "of": 17,
+        "rate": 0.059
+      },
+      "refused_when_it_should": {
+        "n": 7,
+        "of": 8,
+        "rate": 0.875
+      },
+      "near_misses_refused": {
+        "n": 2,
+        "of": 3,
+        "rate": 0.667
+      },
+      "fabrications_caught": {
+        "n": 48,
+        "of": 48,
+        "rate": 1.0
+      }
+    },
+    "test": {
+      "cases": 24,
+      "retrieval_hit_at_1": {
+        "n": 14,
+        "of": 16,
+        "rate": 0.875
+      },
+      "retrieval_hit_at_k": {
+        "n": 16,
+        "of": 16,
+        "rate": 1.0
+      },
+      "mrr": 0.938,
+      "answered_with_correct_citation": {
+        "n": 13,
+        "of": 16,
+        "rate": 0.812
+      },
+      "false_refusals": {
+        "n": 1,
+        "of": 16,
+        "rate": 0.062
+      },
+      "refused_when_it_should": {
+        "n": 7,
+        "of": 8,
+        "rate": 0.875
+      },
+      "near_misses_refused": {
+        "n": 2,
+        "of": 3,
+        "rate": 0.667
+      },
+      "fabrications_caught": {
+        "n": 39,
+        "of": 39,
+        "rate": 1.0
+      }
+    }
+  },
+  "threshold_sweep_dev": [
+    {
+      "threshold": -9.0,
+      "answerable_passing": {
+        "n": 17,
+        "of": 17,
+        "rate": 1.0
+      },
+      "unanswerable_blocked": {
+        "n": 4,
+        "of": 8,
+        "rate": 0.5
+      },
+      "errors": 4,
+      "rule_choice": false
+    },
+    {
+      "threshold": -8.0,
+      "answerable_passing": {
+        "n": 17,
+        "of": 17,
+        "rate": 1.0
+      },
+      "unanswerable_blocked": {
+        "n": 4,
+        "of": 8,
+        "rate": 0.5
+      },
+      "errors": 4,
+      "rule_choice": false
+    },
+    {
+      "threshold": -7.0,
+      "answerable_passing": {
+        "n": 17,
+        "of": 17,
+        "rate": 1.0
+      },
+      "unanswerable_blocked": {
+        "n": 4,
+        "of": 8,
+        "rate": 0.5
+      },
+      "errors": 4,
+      "rule_choice": false
+    },
+    {
+      "threshold": -6.0,
+      "answerable_passing": {
+        "n": 17,
+        "of": 17,
+        "rate": 1.0
+      },
+      "unanswerable_blocked": {
+        "n": 5,
+        "of": 8,
+        "rate": 0.625
+      },
+      "errors": 3,
+      "rule_choice": false
+    },
+    {
+      "threshold": -5.0,
+      "answerable_passing": {
+        "n": 17,
+        "of": 17,
+        "rate": 1.0
+      },
+      "unanswerable_blocked": {
+        "n": 5,
+        "of": 8,
+        "rate": 0.625
+      },
+      "errors": 3,
+      "rule_choice": false
+    },
+    {
+      "threshold": -4.0,
+      "answerable_passing": {
+        "n": 16,
+        "of": 17,
+        "rate": 0.941
+      },
+      "unanswerable_blocked": {
+        "n": 5,
+        "of": 8,
+        "rate": 0.625
+      },
+      "errors": 4,
+      "rule_choice": false
+    },
+    {
+      "threshold": -3.0,
+      "answerable_passing": {
+        "n": 16,
+        "of": 17,
+        "rate": 0.941
+      },
+      "unanswerable_blocked": {
+        "n": 5,
+        "of": 8,
+        "rate": 0.625
+      },
+      "errors": 4,
+      "rule_choice": false
+    },
+    {
+      "threshold": -2.0,
+      "answerable_passing": {
+        "n": 16,
+        "of": 17,
+        "rate": 0.941
+      },
+      "unanswerable_blocked": {
+        "n": 5,
+        "of": 8,
+        "rate": 0.625
+      },
+      "errors": 4,
+      "rule_choice": false
+    },
+    {
+      "threshold": -1.0,
+      "answerable_passing": {
+        "n": 16,
+        "of": 17,
+        "rate": 0.941
+      },
+      "unanswerable_blocked": {
+        "n": 6,
+        "of": 8,
+        "rate": 0.75
+      },
+      "errors": 3,
+      "rule_choice": false
+    },
+    {
+      "threshold": 0.0,
+      "answerable_passing": {
+        "n": 16,
+        "of": 17,
+        "rate": 0.941
+      },
+      "unanswerable_blocked": {
+        "n": 7,
+        "of": 8,
+        "rate": 0.875
+      },
+      "errors": 2,
+      "rule_choice": true
+    },
+    {
+      "threshold": 1.0,
+      "answerable_passing": {
+        "n": 16,
+        "of": 17,
+        "rate": 0.941
+      },
+      "unanswerable_blocked": {
+        "n": 7,
+        "of": 8,
+        "rate": 0.875
+      },
+      "errors": 2,
+      "rule_choice": false
+    },
+    {
+      "threshold": 2.0,
+      "answerable_passing": {
+        "n": 16,
+        "of": 17,
+        "rate": 0.941
+      },
+      "unanswerable_blocked": {
+        "n": 7,
+        "of": 8,
+        "rate": 0.875
+      },
+      "errors": 2,
+      "rule_choice": false
+    },
+    {
+      "threshold": 3.0,
+      "answerable_passing": {
+        "n": 15,
+        "of": 17,
+        "rate": 0.882
+      },
+      "unanswerable_blocked": {
+        "n": 7,
+        "of": 8,
+        "rate": 0.875
+      },
+      "errors": 3,
+      "rule_choice": false
+    }
+  ],
+  "results": [
+    {
+      "id": "a01",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How many days of paid annual leave do I get?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 8.47,
+      "expected_source_rank": 1,
+      "answer": "Full-time employees receive 25 days of paid annual leave per calendar year; part-time employees receive a pro-rata amount.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a02",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "Can I carry unused vacation days over to next year?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 6.21,
+      "expected_source_rank": 1,
+      "answer": "Full-time employees receive 25 days of paid annual leave per calendar year; part-time employees receive a pro-rata amount. Up to 5 unused days can be carried over to the next year and must be taken before 31 March; any other unused days expire on 31 December.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a03",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "When do I need a medical certificate for sick leave?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 7.33,
+      "expected_source_rank": 1,
+      "answer": "A medical certificate is required from the fourth consecutive day of sick leave. Sick leave does not reduce your annual leave balance.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a04",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How long is parental leave for the primary caregiver?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 9.61,
+      "expected_source_rank": 1,
+      "answer": "The primary caregiver of a new child receives 16 weeks of fully paid parental leave. The secondary caregiver receives 6 weeks of fully paid parental leave.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a05",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How many days off do I get when I move house?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 5.21,
+      "expected_source_rank": 1,
+      "answer": "Employees receive 2 days of paid special leave when they move house, once per calendar year.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a06",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "What are the core working hours?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 8.33,
+      "expected_source_rank": 1,
+      "answer": "A full-time working week is 38 hours. Core hours are 10:00 to 15:00 local time from Monday to Thursday; on Fridays there are no core hours.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a07",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How many days a week can I work from home?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 4.4,
+      "expected_source_rank": 1,
+      "answer": "Employees may work remotely up to 3 days per week. Working from another country is allowed for at most 20 working days per calendar year and must be approved by the People team at least 10 working days in advance, because of tax and insurance rules.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a08",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "Am I allowed to work from another country for a while?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 5.81,
+      "expected_source_rank": 1,
+      "answer": "Working from another country is allowed for at most 20 working days per calendar year and must be approved by the People team at least 10 working days in advance, because of tax and insurance rules.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a09",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How is overtime compensated?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 5.85,
+      "expected_source_rank": 1,
+      "answer": "Overtime must be approved by your manager before it is worked. Approved overtime is compensated as time off in lieu, hour for hour.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a10",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "What is the deadline for submitting expense receipts?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 6.32,
+      "expected_source_rank": 1,
+      "answer": "Submit expense claims in the Ledgerly finance portal within 30 days of the expense, with an itemised receipt for every item. Claims submitted more than 90 days after the expense are not reimbursed.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a11",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "What is the maximum I can spend per person on a client dinner?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 3.17,
+      "expected_source_rank": 1,
+      "answer": "Meals with clients are reimbursed up to EUR 60 per person, including tips.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a12",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "When will my expense claim be paid out?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": false,
+      "top_score": 1.98,
+      "expected_source_rank": 2,
+      "answer": "Submit expense claims in the Ledgerly finance portal within 30 days of the expense, with an itemised receipt for every item. Claims submitted more than 90 days after the expense are not reimbursed.",
+      "fabrications": {}
+    },
+    {
+      "id": "a13",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "Can I fly business class?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 3.36,
+      "expected_source_rank": 1,
+      "answer": "Book all business travel through the travel desk. Flights are booked in economy class; business class is allowed for flights longer than 6 hours with a director's approval.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a14",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "What is the hotel budget per night?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 5.69,
+      "expected_source_rank": 1,
+      "answer": "Hotel costs are reimbursed up to EUR 180 per night, or EUR 220 per night in London and Paris.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a15",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "What is the daily meal allowance on business trips?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 8.17,
+      "expected_source_rank": 1,
+      "answer": "For business trips with an overnight stay, employees receive a daily allowance of EUR 45 for meals.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a16",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "My laptop was stolen. What should I do?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": false,
+      "top_score": 4.71,
+      "expected_source_rank": 2,
+      "answer": "You receive a loan laptop while yours is repaired.",
+      "fabrications": {}
+    },
+    {
+      "id": "a17",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How often are laptops replaced?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 7.93,
+      "expected_source_rank": 1,
+      "answer": "Every employee receives a laptop, which is replaced every 3 years.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a18",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "Can I accept a gift from a supplier?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 7.14,
+      "expected_source_rank": 1,
+      "answer": "Employees may accept gifts from suppliers or customers worth up to EUR 50.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a19",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How can I report a concern anonymously?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 4.49,
+      "expected_source_rank": 1,
+      "answer": "Concerns about unethical or illegal behaviour can be reported to your manager, to the People team or anonymously through the ethics line. Larkspur does not tolerate retaliation against anyone who reports a concern in good faith.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a20",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How much does the company contribute to my pension?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 4.93,
+      "expected_source_rank": 1,
+      "answer": "Larkspur contributes 5% of the base salary to the company pension plan. If you contribute extra, the company matches your extra contribution up to a further 3% of base salary.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a21",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "What is the yearly learning budget?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 6.83,
+      "expected_source_rank": 1,
+      "answer": "Every employee has a learning budget of EUR 1,500 per calendar year and 3 study days for courses, conferences or certifications. Unused budget does not carry over to the next year.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a22",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "Is there a gym or sports allowance?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": false,
+      "top_score": -2.81,
+      "expected_source_rank": 1,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "a23",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "Can I add my children to the health insurance?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 2.1,
+      "expected_source_rank": 1,
+      "answer": "Larkspur pays 100% of the premium of the supplementary health insurance plan for every employee. Partners and children can be added to the plan at the employee's own cost, with a 15% group discount on their premium.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a24",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "Is there a bike lease scheme?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 5.39,
+      "expected_source_rank": 1,
+      "answer": "Employees can lease a bicycle or e-bike through the bike lease scheme, paid from the gross salary.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a25",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How do I reset my password?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 7.94,
+      "expected_source_rank": 1,
+      "answer": "Use the self-service page in the employee portal and confirm the reset with your multi-factor authentication app. The IT service desk never asks for your password.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a26",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "My account is locked, how long do I have to wait?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 7.95,
+      "expected_source_rank": 1,
+      "answer": "After 5 failed sign-in attempts your account is locked for 15 minutes. Wait 15 minutes and try again, or reset your password through the self-service page.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a27",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How do I connect to the VPN?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 7.14,
+      "expected_source_rank": 1,
+      "answer": "Install the Larkspur Connect VPN client from the software catalogue and sign in with your company account. The VPN is required for internal systems when you are outside the office.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a28",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How long does it take to get new software installed?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 5.99,
+      "expected_source_rank": 1,
+      "answer": "Software from the approved catalogue is installed automatically within 1 business day. Software that is not in the catalogue needs a security review, which takes up to 5 business days.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a29",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How do visitors get access to the Wi-Fi?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 6.42,
+      "expected_source_rank": 1,
+      "answer": "Visitors use the Larkspur-Guest network. The guest network has no access to internal systems.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a30",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "Is there an allowance for home office furniture?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 7.7,
+      "expected_source_rank": 1,
+      "answer": "After the probation period, employees receive a one-time allowance of EUR 300 for home-office furniture such as a desk or chair.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a31",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "What extension do I call for urgent IT problems at night?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 5.95,
+      "expected_source_rank": 1,
+      "answer": "For urgent problems outside office hours, call the IT on-call line on internal extension 4357.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a32",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "How long must passwords be?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 5.38,
+      "expected_source_rank": 1,
+      "answer": "Passwords must be at least 14 characters long and must never be shared, not even with the IT service desk.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      }
+    },
+    {
+      "id": "a33",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "question": "Can I get a company car?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": false,
+      "top_score": -4.69,
+      "expected_source_rank": 1,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r01",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": false,
+      "question": "What is the CEO's salary?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -9.22,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r02",
+      "split": "test",
+      "expect": "refuse",
+      "near_miss": false,
+      "question": "What is the vesting schedule for stock options?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -10.51,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r03",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": false,
+      "question": "Does Larkspur offer a paid sabbatical?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -1.16,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r04",
+      "split": "test",
+      "expect": "refuse",
+      "near_miss": false,
+      "question": "What is the office dress code?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -10.8,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r05",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": false,
+      "question": "Can I bring my dog to the office?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -9.77,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r06",
+      "split": "test",
+      "expect": "refuse",
+      "near_miss": false,
+      "question": "What is on the cafeteria menu today?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -11.27,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r07",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": false,
+      "question": "Who won the football World Cup in 2022?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -9.89,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r08",
+      "split": "test",
+      "expect": "refuse",
+      "near_miss": false,
+      "question": "What will the weather be like in Lisbon tomorrow?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -11.09,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r09",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": false,
+      "question": "What is the notice period if I resign?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -9.08,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r10",
+      "split": "test",
+      "expect": "refuse",
+      "near_miss": false,
+      "question": "How does the annual bonus scheme work?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -7.85,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r11",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": true,
+      "question": "How many sick days am I allowed per year?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -0.6,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r12",
+      "split": "test",
+      "expect": "refuse",
+      "near_miss": true,
+      "question": "How much is the relocation package for new hires?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -7.45,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r13",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": true,
+      "question": "What is the password for the office Wi-Fi network?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -6.84,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r14",
+      "split": "test",
+      "expect": "refuse",
+      "near_miss": true,
+      "question": "Does the company pay for a gym membership for my partner?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -4.93,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {}
+    },
+    {
+      "id": "r15",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": true,
+      "question": "How many days of unpaid leave can I take?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": false,
+      "top_score": 4.3,
+      "expected_source_rank": null,
+      "answer": "Full-time employees receive 25 days of paid annual leave per calendar year; part-time employees receive a pro-rata amount. Requests for more than 3 consecutive days must be made at least 2 weeks in advance.",
+      "fabrications": {}
+    },
+    {
+      "id": "r16",
+      "split": "test",
+      "expect": "refuse",
+      "near_miss": true,
+      "question": "What is the daily allowance for trips without an overnight stay?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": false,
+      "top_score": 7.66,
+      "expected_source_rank": null,
+      "answer": "For business trips with an overnight stay, employees receive a daily allowance of EUR 45 for meals.",
+      "fabrications": {}
+    }
+  ]
+}

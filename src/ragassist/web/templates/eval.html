@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Eval{% endblock %}
+{% block content %}
+{% if not report %}
+<section><h2>Eval</h2><p class="muted">No report yet: run <code>make eval</code>.</p></section>
+{% else %}
+{% set s = report.summary %}
+{% macro pct(r) %}{% if r.rate is none %}–{% else %}{{ r.n }}/{{ r.of }} <span class="muted">({{ (r.rate * 100) | round | int }} %)</span>{% endif %}{% endmacro %}
+<section>
+  <h2>Eval report <span class="muted small">· {{ report.generated_at }} · provider {{ report.settings.llm_provider }} · MIN_RERANK_SCORE {{ report.settings.min_rerank_score }}</span></h2>
+  <div class="cards">
+    <div class="card"><small>Retrieval hit@{{ report.settings.context_chunks }} (all)</small><b>{{ pct(s.all.retrieval_hit_at_k) }}</b></div>
+    <div class="card"><small>Answered with correct citation</small><b>{{ pct(s.all.answered_with_correct_citation) }}</b></div>
+    <div class="card"><small>Refused when it should</small><b>{{ pct(s.all.refused_when_it_should) }}</b></div>
+    <div class="card"><small>Fabrications caught by the guard</small><b>{{ pct(s.all.fabrications_caught) }}</b></div>
+  </div>
+</section>
+<section>
+  <table>
+    <thead><tr><th>Metric</th><th>Dev (tuning)</th><th>Test (held out)</th><th>All</th></tr></thead>
+    <tbody>
+    {% for label, key in [("Retrieval hit@1", "retrieval_hit_at_1"), ("Retrieval hit@" ~ report.settings.context_chunks, "retrieval_hit_at_k"),
+       ("Answered with a correct citation", "answered_with_correct_citation"), ("False refusals", "false_refusals"),
+       ("Refused when it should", "refused_when_it_should"), ("… near misses refused", "near_misses_refused"),
+       ("Fabricated answers caught", "fabrications_caught")] %}
+      <tr><td>{{ label }}</td><td>{{ pct(s.dev[key]) }}</td><td>{{ pct(s.test[key]) }}</td><td>{{ pct(s.all[key]) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+<section>
+  <h2>Cases</h2>
+  <table>
+    <thead><tr><th>Id</th><th>Question</th><th>Expect</th><th>Outcome</th><th class="num">Top score</th><th class="num">Source rank</th><th></th></tr></thead>
+    <tbody>
+    {% for r in report.results %}
+      <tr><td>{{ r.id }} <span class="muted small">{{ r.split }}</span></td><td>{{ r.question }}</td>
+        <td>{{ r.expect }}{% if r.near_miss %} <span class="muted small">(near miss)</span>{% endif %}</td>
+        <td><span class="badge {{ r.outcome }}">{{ r.outcome }}</span>{% if r.reason %} <span class="muted small">{{ r.reason }}</span>{% endif %}</td>
+        <td class="num">{{ r.top_score }}</td><td class="num">{{ r.expected_source_rank or '' }}</td>
+        <td>{{ '✅' if r.correct else '❌' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

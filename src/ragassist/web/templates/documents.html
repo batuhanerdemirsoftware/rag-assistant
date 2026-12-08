@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<section>
+  <h2>Knowledge base</h2>
+  <table>
+    <thead><tr><th>#</th><th>Title</th><th>File</th><th>Status</th><th>In answers</th>
+      <th class="num">Chunks</th><th>Indexed</th><th></th></tr></thead>
+    <tbody>
+    {% for d in docs %}
+      <tr class="{{ '' if d.active else 'inactive' }}">
+        <td>{{ d.id }}</td>
+        <td><b>{{ d.title }}</b>{% if d.error %}<div class="error small">{{ d.error }}</div>{% endif %}</td>
+        <td><code>{{ d.filename }}</code><div class="muted small">{{ (d.size_bytes / 1024) | round(1) }} KB · sha256 {{ d.sha256[:12] }}…</div></td>
+        <td><span class="badge {{ d.status }}">{{ d.status }}</span></td>
+        <td>{% if d.active %}<span class="badge ok">active</span>{% else %}<span class="badge off">inactive</span>{% endif %}</td>
+        <td class="num">{{ d.chunk_count }}</td>
+        <td class="small">{{ d.indexed_at | dt }}</td>
+        <td><div class="actions">
+          <form method="post" action="/admin/documents/{{ d.id }}/{{ 'deactivate' if d.active else 'activate' }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="secondary">{{ 'Deactivate' if d.active else 'Activate' }}</button>
+          </form>
+          <form method="post" action="/admin/documents/{{ d.id }}/reindex">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="secondary" {{ 'disabled' if d.status in ('pending', 'indexing') }}>Re-index</button>
+          </form>
+        </div></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="muted">No documents yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+<section>
+  <h2>Upload a document</h2>
+  <form method="post" action="/admin/documents" enctype="multipart/form-data" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" name="file" accept=".pdf,.docx,.md,.markdown,.txt" required>
+    <input type="text" name="title" maxlength="200" placeholder="Title (optional)" class="grow">
+    <button type="submit">Upload</button>
+  </form>
+  <p class="muted small">PDF (with a text layer), DOCX, Markdown or plain text, up to 10 MB. The same file is
+  stored only once. The worker indexes uploads within seconds; inactive documents are never cited.</p>
+</section>
+{% endblock %}

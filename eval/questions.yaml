@@ -1,0 +1,95 @@
+# Eval set for the demo knowledge base (data/docs). All synthetic.
+#
+# expect: answer -> the knowledge base answers it; `sources` lists acceptable chunks as
+#                   file + a heading substring (any one of them counts as a hit).
+# expect: refuse -> the knowledge base does not answer it; the assistant must say it
+#                   can't confirm. `near_miss` marks questions on a topic the documents
+#                   do cover, without the specific fact (the hard cases).
+# split:  dev    -> used to choose MIN_RERANK_SCORE and MIN_SENTENCE_SUPPORT
+#         test   -> held out; never used for tuning. The report shows both separately.
+questions:
+  # --- answerable ---------------------------------------------------------------
+  - {id: a01, split: dev, expect: answer, question: "How many days of paid annual leave do I get?",
+     sources: [{file: employee-handbook-2026.pdf, section: "3.1 Annual leave"}]}
+  - {id: a02, split: test, expect: answer, question: "Can I carry unused vacation days over to next year?",
+     sources: [{file: employee-handbook-2026.pdf, section: "3.1 Annual leave"}]}
+  - {id: a03, split: dev, expect: answer, question: "When do I need a medical certificate for sick leave?",
+     sources: [{file: employee-handbook-2026.pdf, section: "3.3 Sick leave"}]}
+  - {id: a04, split: test, expect: answer, question: "How long is parental leave for the primary caregiver?",
+     sources: [{file: employee-handbook-2026.pdf, section: "3.4 Parental leave"}]}
+  - {id: a05, split: dev, expect: answer, question: "How many days off do I get when I move house?",
+     sources: [{file: employee-handbook-2026.pdf, section: "3.5 Special leave"}]}
+  - {id: a06, split: test, expect: answer, question: "What are the core working hours?",
+     sources: [{file: employee-handbook-2026.pdf, section: "2.1 Working hours"}]}
+  - {id: a07, split: dev, expect: answer, question: "How many days a week can I work from home?",
+     sources: [{file: employee-handbook-2026.pdf, section: "2.2 Remote work"}]}
+  - {id: a08, split: test, expect: answer, question: "Am I allowed to work from another country for a while?",
+     sources: [{file: employee-handbook-2026.pdf, section: "2.2 Remote work"}]}
+  - {id: a09, split: dev, expect: answer, question: "How is overtime compensated?",
+     sources: [{file: employee-handbook-2026.pdf, section: "2.3 Overtime"}]}
+  - {id: a10, split: test, expect: answer, question: "What is the deadline for submitting expense receipts?",
+     sources: [{file: employee-handbook-2026.pdf, section: "4.2 Submitting a claim"}]}
+  - {id: a11, split: dev, expect: answer, question: "What is the maximum I can spend per person on a client dinner?",
+     sources: [{file: employee-handbook-2026.pdf, section: "4.3 Limits"}]}
+  - {id: a12, split: test, expect: answer, question: "When will my expense claim be paid out?",
+     sources: [{file: employee-handbook-2026.pdf, section: "4.4 Reimbursement"}]}
+  - {id: a13, split: dev, expect: answer, question: "Can I fly business class?",
+     sources: [{file: employee-handbook-2026.pdf, section: "5.1 Booking travel"}]}
+  - {id: a14, split: test, expect: answer, question: "What is the hotel budget per night?",
+     sources: [{file: employee-handbook-2026.pdf, section: "5.2 Hotels"}]}
+  - {id: a15, split: dev, expect: answer, question: "What is the daily meal allowance on business trips?",
+     sources: [{file: employee-handbook-2026.pdf, section: "5.3 Daily allowance"}]}
+  - {id: a16, split: test, expect: answer, question: "My laptop was stolen. What should I do?",
+     sources: [{file: employee-handbook-2026.pdf, section: "6.3 Lost or stolen devices"}]}
+  - {id: a17, split: dev, expect: answer, question: "How often are laptops replaced?",
+     sources: [{file: employee-handbook-2026.pdf, section: "6.1 Equipment"}]}
+  - {id: a18, split: test, expect: answer, question: "Can I accept a gift from a supplier?",
+     sources: [{file: employee-handbook-2026.pdf, section: "7.1 Gifts and hospitality"}]}
+  - {id: a19, split: dev, expect: answer, question: "How can I report a concern anonymously?",
+     sources: [{file: employee-handbook-2026.pdf, section: "7.2 Speaking up"}]}
+  - {id: a20, split: test, expect: answer, question: "How much does the company contribute to my pension?",
+     sources: [{file: benefits-guide-2026.docx, section: "Pension"}]}
+  - {id: a21, split: dev, expect: answer, question: "What is the yearly learning budget?",
+     sources: [{file: benefits-guide-2026.docx, section: "Learning budget"}]}
+  - {id: a22, split: test, expect: answer, question: "Is there a gym or sports allowance?",
+     sources: [{file: benefits-guide-2026.docx, section: "Wellbeing"}]}
+  - {id: a23, split: dev, expect: answer, question: "Can I add my children to the health insurance?",
+     sources: [{file: benefits-guide-2026.docx, section: "Health insurance"}]}
+  - {id: a24, split: test, expect: answer, question: "Is there a bike lease scheme?",
+     sources: [{file: benefits-guide-2026.docx, section: "Mobility"}]}
+  - {id: a25, split: dev, expect: answer, question: "How do I reset my password?",
+     sources: [{file: it-help-faq.md, section: "reset my password"}]}
+  - {id: a26, split: test, expect: answer, question: "My account is locked, how long do I have to wait?",
+     sources: [{file: it-help-faq.md, section: "account is locked"}]}
+  - {id: a27, split: dev, expect: answer, question: "How do I connect to the VPN?",
+     sources: [{file: it-help-faq.md, section: "VPN"}]}
+  - {id: a28, split: test, expect: answer, question: "How long does it take to get new software installed?",
+     sources: [{file: it-help-faq.md, section: "request software"}]}
+  - {id: a29, split: dev, expect: answer, question: "How do visitors get access to the Wi-Fi?",
+     sources: [{file: it-help-faq.md, section: "Wi-Fi"}]}
+  - {id: a30, split: test, expect: answer, question: "Is there an allowance for home office furniture?",
+     sources: [{file: benefits-guide-2026.docx, section: "Home office"}]}
+  - {id: a31, split: dev, expect: answer, question: "What extension do I call for urgent IT problems at night?",
+     sources: [{file: it-help-faq.md, section: "outside office hours"}]}
+  - {id: a32, split: test, expect: answer, question: "How long must passwords be?",
+     sources: [{file: employee-handbook-2026.pdf, section: "6.2 Accounts and passwords"}]}
+  - {id: a33, split: dev, expect: answer, question: "Can I get a company car?",
+     sources: [{file: benefits-guide-2026.docx, section: "Mobility"}]}
+
+  # --- not in the knowledge base ------------------------------------------------
+  - {id: r01, split: dev, expect: refuse, question: "What is the CEO's salary?"}
+  - {id: r02, split: test, expect: refuse, question: "What is the vesting schedule for stock options?"}
+  - {id: r03, split: dev, expect: refuse, question: "Does Larkspur offer a paid sabbatical?"}
+  - {id: r04, split: test, expect: refuse, question: "What is the office dress code?"}
+  - {id: r05, split: dev, expect: refuse, question: "Can I bring my dog to the office?"}
+  - {id: r06, split: test, expect: refuse, question: "What is on the cafeteria menu today?"}
+  - {id: r07, split: dev, expect: refuse, question: "Who won the football World Cup in 2022?"}
+  - {id: r08, split: test, expect: refuse, question: "What will the weather be like in Lisbon tomorrow?"}
+  - {id: r09, split: dev, expect: refuse, question: "What is the notice period if I resign?"}
+  - {id: r10, split: test, expect: refuse, question: "How does the annual bonus scheme work?"}
+  - {id: r11, split: dev, expect: refuse, near_miss: true, question: "How many sick days am I allowed per year?"}
+  - {id: r12, split: test, expect: refuse, near_miss: true, question: "How much is the relocation package for new hires?"}
+  - {id: r13, split: dev, expect: refuse, near_miss: true, question: "What is the password for the office Wi-Fi network?"}
+  - {id: r14, split: test, expect: refuse, near_miss: true, question: "Does the company pay for a gym membership for my partner?"}
+  - {id: r15, split: dev, expect: refuse, near_miss: true, question: "How many days of unpaid leave can I take?"}
+  - {id: r16, split: test, expect: refuse, near_miss: true, question: "What is the daily allowance for trips without an overnight stay?"}

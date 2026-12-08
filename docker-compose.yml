@@ -1,0 +1,141 @@
+name: rag-assistant
+
+x-app: &app
+  build:
+    context: .
+    target: runtime
+  image: rag-assistant:local
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+x-guard-env: &guard-env
+  MIN_RERANK_SCORE: ${MIN_RERANK_SCORE:-0.0}
+  MIN_SENTENCE_SUPPORT: ${MIN_SENTENCE_SUPPORT:-0.5}
+  LOG_FORMAT: ${LOG_FORMAT:-json}
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg16-bookworm@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      POSTGRES_DB: rag
+      RAG_EXTRA_DATABASES: ${RAG_EXTRA_DATABASES-rag_test}
+      RAG_OWNER_PASSWORD: ${RAG_OWNER_PASSWORD:?}
+      RAG_WORKER_PASSWORD: ${RAG_WORKER_PASSWORD:?}
+      RAG_WEB_PASSWORD: ${RAG_WEB_PASSWORD:?}
+    networks: [default, backend]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/db/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]  # entrypoint drops to `postgres`
+    healthcheck:
+      # Over TCP: during first-start initialisation PostgreSQL listens on the socket only,
+      # so this passes only once the init script (roles, pgvector) has finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d rag"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  # Schema migrations, as the schema owner. Runs once and exits.
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      MIGRATIONS_DATABASE_URL: postgresql+psycopg://rag_owner:${RAG_OWNER_PASSWORD}@db:5432/rag
+    depends_on:
+      db: {condition: service_healthy}
+
+  # Demo: upload the synthetic knowledge base through the same path as the admin UI.
+  # Idempotent (by SHA-256), so re-running adds nothing.
+  seed:
+    <<: *app
+    command: ["rag", "seed", "data/docs"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://rag_web:${RAG_WEB_PASSWORD}@db:5432/rag
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  # Reads every uploaded document, so it gets no route to the internet at all.
+  worker:
+    <<: *app
+    command: ["rag", "worker"]
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      DATABASE_URL: postgresql+psycopg://rag_worker:${RAG_WORKER_PASSWORD}@db:5432/rag
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, time; assert time.time() - os.path.getmtime('/tmp/worker-heartbeat') < 60"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+
+  web:
+    <<: *app
+    command: ["uvicorn", "ragassist.web.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    environment:
+      <<: *guard-env
+      DATABASE_URL: postgresql+psycopg://rag_web:${RAG_WEB_PASSWORD}@db:5432/rag
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+      LLM_DAILY_TOKEN_BUDGET: ${LLM_DAILY_TOKEN_BUDGET:-200000}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:?}
+      ASK_PER_MINUTE: ${ASK_PER_MINUTE:-20}
+    ports: ["127.0.0.1:${WEB_PORT:-8200}:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  # Screenshots and demo GIF (./scripts/capture_media.sh). Chromium may reach only `web`.
+  capture:
+    profiles: [media]
+    build: ./capture
+    image: rag-assistant-capture:local
+    environment:
+      CAPTURE_BASE_URL: http://web:8000
+      CAPTURE_ALLOWED_HOSTS: web
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+    security_opt: ["no-new-privileges:true"]
+
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      target: dev
+    image: rag-assistant:dev
+    environment:
+      TEST_OWNER_URL: postgresql+psycopg://rag_owner:${RAG_OWNER_PASSWORD}@db:5432/rag_test
+      TEST_WORKER_URL: postgresql+psycopg://rag_worker:${RAG_WORKER_PASSWORD}@db:5432/rag_test
+      TEST_WEB_URL: postgresql+psycopg://rag_web:${RAG_WEB_PASSWORD}@db:5432/rag_test
+      COVERAGE_FILE: /tmp/.coverage
+    command: ["pytest", "--cov", "--cov-report=term-missing"]
+    depends_on:
+      db: {condition: service_healthy}
+
+networks:
+  backend:
+    internal: true  # no gateway: containers only on this network cannot reach the internet
+
+volumes:
+  pgdata:

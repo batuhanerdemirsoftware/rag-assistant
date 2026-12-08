@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Escalations{% endblock %}
+{% block content %}
+<section>
+  <h2>Escalated questions</h2>
+  <table>
+    <thead><tr><th>#</th><th>Question</th><th>Assistant</th><th>Note from the user</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for e, q in rows %}
+      <tr>
+        <td>{{ e.id }}<div class="muted small">{{ e.created_at | dt }}</div></td>
+        <td>{{ q.question }}</td>
+        <td><span class="badge {{ q.outcome }}">{{ q.outcome }}</span>{% if q.reason %}<div class="muted small">{{ q.reason }}</div>{% endif %}</td>
+        <td class="small">{{ e.note or '–' }}</td>
+        <td><span class="badge {{ e.status }}">{{ e.status }}</span>{% if e.resolved_by %}<div class="muted small">by {{ e.resolved_by }}</div>{% endif %}</td>
+        <td>{% if e.status == 'open' %}
+          <form method="post" action="/admin/escalations/{{ e.id }}/resolve">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="secondary">Mark resolved</button>
+          </form>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">Nothing escalated yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

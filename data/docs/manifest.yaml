@@ -1,0 +1,12 @@
+# Demo knowledge base (all synthetic). `rag seed data/docs` loads these documents
+# idempotently; the superseded policy is stored but deactivated, so it is never cited.
+documents:
+  - file: employee-handbook-2026.pdf
+    title: Employee Handbook 2026
+  - file: benefits-guide-2026.docx
+    title: Benefits Guide 2026
+  - file: it-help-faq.md
+    title: IT Help FAQ
+  - file: expense-policy-2025.md
+    title: Expense Policy 2025 (superseded)
+    active: false

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RAG Assistant</title>
+<style>
+  :root { --ink:#1a2b3c; --muted:#62748a; --line:#dce3ea; --bg:#f4f6f8; --ok:#2f855a;
+          --accent:#0f766e; --warn:#b7791f; --soft:#b8c4d0; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1600px; height: 1000px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         color: var(--ink); background: var(--bg); display: flex; flex-direction: column; }
+  header { background: var(--ink); color: #fff; padding: 72px 96px 64px; }
+  .eyebrow { color: var(--soft); font-size: 20px; letter-spacing: .14em; text-transform: uppercase; }
+  h1 { font-size: 72px; font-weight: 700; margin-top: 18px; letter-spacing: -.01em; }
+  .pitch { font-size: 30px; color: #d5dde5; margin-top: 18px; max-width: 1340px; line-height: 1.35; }
+  main { flex: 1; padding: 56px 96px 0; display: flex; flex-direction: column; }
+  .flow { display: flex; align-items: stretch; }
+  .step { flex: 1; background: #fff; border: 1px solid var(--line); border-top: 5px solid var(--accent);
+          border-radius: 10px; padding: 20px 20px 18px; }
+  .step b { display: block; font-size: 23px; }
+  .step span { display: block; color: var(--muted); font-size: 16px; margin-top: 8px; line-height: 1.45; }
+  .step.gate { border-top-color: var(--warn); }
+  .step.ok { border-top-color: var(--ok); }
+  .arrow { width: 46px; display: flex; align-items: center; justify-content: center; }
+  .refuse { margin-top: 18px; display: flex; gap: 16px; align-items: center; color: var(--warn);
+            font-size: 19px; font-weight: 600; }
+  .refuse .line { flex: 1; border-top: 2px dashed var(--warn); }
+  .chips { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 60px; }
+  .chip { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 9px 18px;
+          font-size: 18px; color: var(--ink); }
+  .chip::before { content: "✓"; color: var(--ok); font-weight: 700; margin-right: 8px; }
+  footer { padding: 0 96px 56px; display: flex; gap: 14px; align-items: center; }
+  .badge { display: inline-flex; border-radius: 6px; overflow: hidden; font-size: 18px; font-weight: 600; }
+  .badge i { font-style: normal; background: #334e68; color: #fff; padding: 8px 12px; }
+  .badge em { font-style: normal; color: #fff; padding: 8px 12px; }
+  .b1 { background: #2b6cb0; } .b2 { background: #336791; } .b3 { background: #0f766e; }
+  .b4 { background: #6b46c1; } .b5 { background: #1d63ed; }
+  .note { margin-left: auto; color: var(--muted); font-size: 17px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Retrieval-augmented generation · portfolio project</div>
+  <h1>RAG Assistant with Citations</h1>
+  <p class="pitch">Answers employee questions from company documents, cites every sentence, and says
+    "I can't confirm that" when the documents don't support an answer.</p>
+</header>
+<main>
+  <div class="flow">
+    <div class="step"><b>PDF · DOCX · Markdown</b><span>upload checks · chunking<br>local embeddings (bge-small)</span></div>
+    <div class="arrow"><svg width="34" height="20" viewBox="0 0 34 20"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#0f766e" stroke-width="3"/></svg></div>
+    <div class="step"><b>Hybrid retrieval</b><span>pgvector + full-text<br>fusion · cross-encoder rerank</span></div>
+    <div class="arrow"><svg width="34" height="20" viewBox="0 0 34 20"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#0f766e" stroke-width="3"/></svg></div>
+    <div class="step gate"><b>Confidence gate</b><span>reranker score below<br>threshold → refuse</span></div>
+    <div class="arrow"><svg width="34" height="20" viewBox="0 0 34 20"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#0f766e" stroke-width="3"/></svg></div>
+    <div class="step"><b>LLM drafts</b><span>JSON · every sentence<br>cites a source number</span></div>
+    <div class="arrow"><svg width="34" height="20" viewBox="0 0 34 20"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#0f766e" stroke-width="3"/></svg></div>
+    <div class="step gate"><b>Answer guard</b><span>citations · numbers ·<br>support checked in code</span></div>
+    <div class="arrow"><svg width="34" height="20" viewBox="0 0 34 20"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#0f766e" stroke-width="3"/></svg></div>
+    <div class="step ok"><b>Cited answer</b><span>or "I can't confirm that"<br>+ escalate to a person</span></div>
+  </div>
+  <div class="refuse"><span class="line"></span>every refusal can be handed to a person; every question is logged for admins<span class="line"></span></div>
+  <div class="chips">
+    <span class="chip">Eval: retrieval hit@4 33/33, refused when it should 14/16</span>
+    <span class="chip">87/87 fabricated answers caught by the guard</span>
+    <span class="chip">Admin: upload · re-index · activate / deactivate</span>
+    <span class="chip">Models run locally, telemetry off (verified)</span>
+    <span class="chip">CI: lint · mypy strict · tests · eval · gitleaks · pip-audit</span>
+  </div>
+</main>
+<footer>
+  <span class="badge"><i>Python</i><em class="b1">3.12</em></span>
+  <span class="badge"><i>PostgreSQL</i><em class="b2">pgvector</em></span>
+  <span class="badge"><i>FastAPI</i><em class="b3">chat + admin</em></span>
+  <span class="badge"><i>LLM</i><em class="b4">mock · Gemini</em></span>
+  <span class="badge"><i>Docker</i><em class="b5">Compose</em></span>
+  <span class="note">Synthetic data only · fictional company · MIT licensed</span>
+</footer>
+</body>
+</html>

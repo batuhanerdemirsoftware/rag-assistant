@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Questions{% endblock %}
+{% block content %}
+<section>
+  <div class="row spread">
+    <h2>Question log</h2>
+    <div class="row">
+      <a href="/admin/questions" class="pill {{ 'on' if not outcome }}">All</a>
+      <a href="/admin/questions?outcome=answered" class="pill {{ 'on' if outcome == 'answered' }}">Answered ({{ counts.get('answered', 0) }})</a>
+      <a href="/admin/questions?outcome=refused" class="pill {{ 'on' if outcome == 'refused' }}">Refused ({{ counts.get('refused', 0) }})</a>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>When</th><th>Question</th><th>Outcome</th><th>Answer / sources</th><th class="num">Top score</th><th class="num">ms</th></tr></thead>
+    <tbody>
+    {% for q in questions %}
+      <tr>
+        <td class="small nowrap">{{ q.asked_at | dt }}</td>
+        <td>{{ q.question }}</td>
+        <td><span class="badge {{ q.outcome }}">{{ q.outcome }}</span>{% if q.reason %}<div class="muted small">{{ q.reason }}</div>{% endif %}</td>
+        <td class="small">{% if q.answer %}{{ q.answer }}{% endif %}
+          {% for c in q.citations %}<div class="muted">[{{ c.number }}] {{ c.source }}</div>{% endfor %}</td>
+        <td class="num">{{ '%.2f' | format(q.top_score) if q.top_score is not none else '–' }}</td>
+        <td class="num">{{ q.latency_ms }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">No questions yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

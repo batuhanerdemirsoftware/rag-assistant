@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="chat-layout">
+  <section class="chat">
+    <div id="log" class="log" aria-live="polite">
+      <div class="msg bot intro">
+        <p>Ask about the employee handbook, benefits or IT help. Every answer cites its
+        sources; if the documents don't clearly answer your question, I'll say so and you can
+        hand it to a person.</p>
+      </div>
+    </div>
+    <form id="ask" class="ask" autocomplete="off">
+      <input id="question" name="question" type="text" maxlength="500" required
+             placeholder="Ask a question…" aria-label="Question">
+      <button type="submit">Ask</button>
+    </form>
+    <div class="examples">
+      {% for q in examples %}<button type="button" class="example">{{ q }}</button>{% endfor %}
+    </div>
+  </section>
+  <aside class="sources-panel">
+    <h2>Sources</h2>
+    <div id="sources" class="muted">Citations of the latest answer appear here.</div>
+  </aside>
+</div>
+<script src="/static/chat.js"></script>
+{% endblock %}
