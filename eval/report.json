@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T06:58:46+00:00",
+  "generated_at": "2026-12-08T07:15:34+00:00",
   "settings": {
     "llm_provider": "mock",
     "embedding_model": "bge-small-en-v1.5",

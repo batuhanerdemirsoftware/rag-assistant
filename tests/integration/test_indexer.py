@@ -90,6 +90,24 @@ def test_rejected_upload_stores_nothing(web_engine: Engine, owner_engine: Engine
         assert conn.execute(text("SELECT count(*) FROM rag.documents")).scalar_one() == 0
 
 
+def test_reindex_makes_a_backing_off_document_due_now(
+    web_engine: Engine, owner_engine: Engine
+) -> None:
+    doc_id = upload(web_engine)
+    with owner_engine.begin() as conn:
+        conn.execute(
+            text("UPDATE rag.documents SET attempts = 3, available_at = now() + interval '1 hour'")
+        )
+    with Session(web_engine) as session:
+        assert request_reindex(session, doc_id, actor="t")
+        session.commit()
+    with owner_engine.connect() as conn:
+        due, attempts = conn.execute(
+            text("SELECT available_at <= now(), attempts FROM rag.documents")
+        ).one()
+    assert (due, attempts) == (True, 0)
+
+
 def test_reindex_swaps_chunks_and_activation_is_idempotent(
     web_engine: Engine, owner_engine: Engine, indexer: Indexer
 ) -> None:
@@ -98,7 +116,7 @@ def test_reindex_swaps_chunks_and_activation_is_idempotent(
     before = chunk_ids(owner_engine, doc_id)
     with Session(web_engine) as session:
         assert request_reindex(session, doc_id, actor="t")
-        assert request_reindex(session, doc_id, actor="t")  # already queued: no change
+        assert request_reindex(session, doc_id, actor="t")  # already queued: stays queued
         assert set_active(session, doc_id, False, actor="t")
         assert set_active(session, doc_id, False, actor="t")
         assert not request_reindex(session, 999, actor="t")
@@ -189,7 +207,7 @@ def test_expired_lease_is_recovered_and_stale_run_is_fenced(
     # the stalled run wakes up and tries to finish: its token is stale, nothing changes
     with owner_engine.begin() as conn:
         conn.execute(update(Document).values(status="indexing"))
-    assert indexer._index(stalled) == 0
+    assert indexer._index(stalled) is None
     assert chunk_ids(owner_engine, doc_id) == good
 
 

@@ -96,6 +96,8 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?}
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:?}
       ASK_PER_MINUTE: ${ASK_PER_MINUTE:-20}
+      # Behind a reverse proxy: its address, so rate limits see the real client (uvicorn).
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     ports: ["127.0.0.1:${WEB_PORT:-8200}:8000"]
     depends_on:
       migrate: {condition: service_completed_successfully}

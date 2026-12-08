@@ -82,12 +82,12 @@ More diagrams (indexing life cycle, data model, roles) and the design trade-offs
   - the worker can write chunks but cannot see questions, escalations or admin events;
   - each role has a statement timeout;
   - the indexing worker runs on a Docker network with no route to the internet.
-- **Models are pinned and local.** Both ONNX models are fetched at a fixed Hugging Face revision and verified by SHA-256 at build time and again on every load. onnxruntime 1.2x sends usage telemetry by default: a packet capture showed an HTTPS connection to an external host at model load. It is switched off in code, and with the opt-out the capture showed no outbound traffic.
+- **Models are pinned and local.** Both ONNX models are fetched at a fixed Hugging Face revision and verified by SHA-256 at build time and again on every load. onnxruntime (1.32 here) sends usage telemetry by default: a packet capture showed an HTTPS connection to an external host at model load. It is switched off in code, and with the opt-out the capture showed no outbound traffic.
 - **Web hardening:**
   - CSP without inline scripts or styles, and the chat renders server text with `textContent` only;
   - CSRF tokens and `SameSite=Strict` signed cookies for the admin UI;
   - login throttling and constant-time credential checks;
-  - per-client rate limit on questions;
+  - per-client rate limit on questions (thread-safe; see Limitations for proxies);
   - JSON-only APIs;
   - body size limits (bodies without a length are refused);
   - escalations require an HMAC token that only the asker received.
@@ -108,7 +108,7 @@ The threat model is in [SECURITY.md](SECURITY.md).
 
 ## Quickstart
 
-Requires Docker with Compose v2. The first build downloads the two models (about 225 MB, verified by hash).
+Requires Docker with Compose v2. The first build downloads the two ONNX models from Hugging Face (verified by hash), so it takes a few minutes.
 
 ```bash
 git clone https://github.com/batuhanerdemirsoftware/rag-assistant.git
@@ -199,6 +199,9 @@ make secrets  # gitleaks over the full git history
 - **Scanned PDFs are refused** (no OCR), and the PDF heading detection relies on numbered headings ("3.1 Annual leave"); other layouts become one section per page.
 - **The chat is open to anyone who can reach it.** Production would put it behind SSO, filter documents per user group (the access check belongs in the retrieval query), and set a retention period for the question log, which stores questions verbatim.
 - **One admin account from the environment**, stateless cookie sessions and an in-memory rate limiter per process. Production needs SSO, per-user roles, server-side sessions and a shared limiter.
+- **Limits key on the client address.** Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to the proxy's address so uvicorn uses the real client address; otherwise all users share one limit.
+- **Leases are not renewed.** With several workers, a document that takes longer than `LEASE_SECONDS` to index is processed twice (the result stays correct thanks to fencing). A lease heartbeat would fix that.
+- **Numbers are compared as written.** The guard treats "1,500" as 1500, so a European decimal comma ("1,5") would be misread; the corpus here is English.
 - **HNSW with a filter:** inactive documents are filtered after the index scan (pgvector iterative scan is enabled). With many inactive documents, recall could drop; partitioning or a partial index per collection would fix that.
 - **Data:** the company ("Larkspur Robotics (fictional)"), its policies and all documents are synthetic.
 

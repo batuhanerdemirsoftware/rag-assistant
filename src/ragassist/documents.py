@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -92,12 +92,19 @@ def set_active(session: Session, document_id: int, active: bool, *, actor: str) 
 def request_reindex(session: Session, document_id: int, *, actor: str) -> bool:
     """Queue a document for indexing again (for example after a failure).
 
-    The current chunks stay searchable until the worker swaps in the new ones.
+    A pending document that is waiting out a back-off becomes due at once. The current
+    chunks stay searchable until the worker swaps in the new ones.
     Returns False if the document does not exist.
     """
     queued = session.execute(
         update(Document)
-        .where(Document.id == document_id, Document.status.in_(("ready", "failed")))
+        .where(
+            Document.id == document_id,
+            or_(
+                Document.status.in_(("ready", "failed")),
+                and_(Document.status == "pending", Document.available_at > func.now()),
+            ),
+        )
         .values(status="pending", attempts=0, error=None, available_at=func.now())
         .returning(Document.id)
     ).scalar_one_or_none()

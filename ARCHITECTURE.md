@@ -71,6 +71,8 @@ stateDiagram-v2
     failed --> pending: re-index requested
 ```
 
+The lease is not renewed while a document is processed. With several workers, a document that takes longer than `LEASE_SECONDS` (300 s by default) to parse and embed is leased again and indexed twice; fencing keeps the result correct, but the work is repeated and each re-lease uses up an attempt. Keep `LEASE_SECONDS` above the slowest expected document, or add a heartbeat that extends the lease.
+
 `active` is independent of the status: a deactivated document keeps its chunks but is excluded by the retrieval query, so reactivation is instant.
 
 While a document is re-indexed, its previous chunks stay searchable; the new ones replace them in the same transaction that marks it `ready`. A worker only commits if `lease_token` is still the one it leased with, so a run that stalled past its lease cannot overwrite the run that replaced it.
@@ -146,7 +148,7 @@ Both runtime roles have a statement timeout (web 15 s, worker 2 min). The grants
 
 ## Key decisions and trade-offs
 
-- **Reranker score as the confidence signal.** Embedding cosine similarity separates poorly: in the prototype, "Is there a gym membership benefit?" scored 0.54 against an unrelated leave policy, while "How many vacation days do I get?" scored 0.67 against the passage that answers it. A cross-encoder reads question and passage together; on the same pairs it gave about -11 for unrelated text and -1.8 for the paraphrased match. Trade-off: one more model (91 MB) to pin and ship, and CPU time; a whole question took about 0.1–0.2 s end to end in the eval run on a laptop CPU.
+- **Reranker score as the confidence signal.** Embedding cosine similarity is a weak signal for "is this answered here": during development, an unrelated passage could score higher than a paraphrased passage that does answer the question. A cross-encoder reads question and passage together and separated the two much more clearly; the per-case top scores and the threshold sweep in [`eval/report.md`](eval/report.md) show how answerable and out-of-scope questions spread. Trade-off: a second model to pin and ship, and CPU time on every question.
 - **Hybrid retrieval with RRF.** Vector search handles paraphrases; full-text handles exact names ("Larkspur Connect", "VPN"). Reciprocal-rank fusion merges the two lists without calibrating their scores against each other. Trade-off: two queries per question (both use indexes and are cheap at this scale).
 - **A threshold rule instead of a hand-picked number.** The sweep in the eval report shows every candidate threshold on the dev split, and the rule (fewest dev errors, lowest such value) picks one. The held-out split shows what that choice costs (one false refusal at v0.1.0). Trade-off: with 25 dev questions the plateau is wide; more data would narrow it.
 - **A lexical guard.** The number and support checks are deterministic, explainable in a sentence and free to run. They catch the common fabrications (wrong figures, invented conditions, bogus citations) but not every misreading. An NLI or LLM-judge step would catch more, at the cost of latency, another model, and a check that itself needs evaluating.

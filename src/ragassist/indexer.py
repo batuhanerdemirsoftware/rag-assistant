@@ -114,10 +114,12 @@ class Indexer:
         except Exception as exc:
             self._retry_later(lease, exc)
         else:
-            log.info("index.done", document_id=lease.document_id, chunks=count)
+            if count is not None:
+                log.info("index.done", document_id=lease.document_id, chunks=count)
         return True
 
-    def _index(self, lease: Lease) -> int:
+    def _index(self, lease: Lease) -> int | None:
+        """Parse, chunk, embed and swap in; None if the lease was lost meanwhile."""
         with self.engine.connect() as conn:
             content = conn.execute(
                 select(Document.content).where(Document.id == lease.document_id)
@@ -140,7 +142,7 @@ class Indexer:
             ).first()
             if still_ours is None:
                 log.warning("index.lease_lost", document_id=lease.document_id)
-                return 0
+                return None
             conn.execute(delete(ChunkRow).where(ChunkRow.document_id == lease.document_id))
             conn.execute(
                 insert(ChunkRow),

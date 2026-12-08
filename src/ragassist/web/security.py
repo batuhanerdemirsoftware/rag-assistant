@@ -5,8 +5,9 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+import threading
 import time
-from collections import defaultdict, deque
+from collections import deque
 from collections.abc import Awaitable, Callable
 
 from fastapi import HTTPException, Request, Response
@@ -25,6 +26,7 @@ SECURITY_HEADERS = {
 MAX_BODY_BYTES = 64 * 1024
 UPLOAD_PATHS = ("/admin/documents", "/api/documents")
 MULTIPART_OVERHEAD = 64 * 1024
+MAX_TRACKED_KEYS = 10_000
 
 
 class LoginRequiredError(Exception):
@@ -47,15 +49,16 @@ def body_limit_middleware(
         path = request.url.path
         limit = (
             max_upload_bytes + MULTIPART_OVERHEAD
-            if path.startswith(UPLOAD_PATHS) and request.method == "POST"
+            if path in UPLOAD_PATHS and request.method == "POST"
             else MAX_BODY_BYTES
         )
         length = request.headers.get("content-length")
         if length is None and request.method in ("POST", "PUT", "PATCH"):
-            return Response("Content-Length required", status_code=411)
-        if length is not None and (not length.isdigit() or int(length) > limit):
-            return Response("request body too large", status_code=413)
-        response = await call_next(request)
+            response = Response("Content-Length required", status_code=411)
+        elif length is not None and (not length.isdigit() or int(length) > limit):
+            response = Response("request body too large", status_code=413)
+        else:
+            response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         return response
@@ -64,7 +67,11 @@ def body_limit_middleware(
 
 
 class SlidingWindow:
-    """At most `limit` events per key within `window_seconds` (in memory, per process)."""
+    """At most `limit` events per key within `window_seconds` (in memory, per process).
+
+    Thread-safe: `allow` checks and records in one step, so a burst of parallel requests
+    cannot slip past the limit. Keys whose events have all expired are dropped.
+    """
 
     def __init__(
         self, limit: int, window_seconds: int, clock: Callable[[], float] = time.monotonic
@@ -72,26 +79,40 @@ class SlidingWindow:
         self.limit = limit
         self.window = window_seconds
         self.clock = clock
-        self._events: dict[str, deque[float]] = defaultdict(deque)
+        self._events: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
 
-    def _recent(self, key: str) -> deque[float]:
-        q = self._events[key]
-        cutoff = self.clock() - self.window
-        while q and q[0] < cutoff:
+    def _recent(self, key: str, now: float) -> deque[float]:
+        q = self._events.setdefault(key, deque())
+        while q and q[0] < now - self.window:
             q.popleft()
         return q
 
-    def blocked(self, key: str) -> bool:
-        """Return True if this key has used up its events in the window."""
-        return len(self._recent(key)) >= self.limit
+    def _sweep(self, now: float) -> None:
+        stale = [k for k, q in self._events.items() if not q or q[-1] < now - self.window]
+        for key in stale:
+            del self._events[key]
 
-    def hit(self, key: str) -> None:
-        """Record one event."""
-        self._recent(key).append(self.clock())
+    def allow(self, key: str) -> bool:
+        """Record one event and return True, or return False if the key is at its limit."""
+        with self._lock:
+            now = self.clock()
+            if len(self._events) > MAX_TRACKED_KEYS:
+                self._sweep(now)
+            q = self._recent(key, now)
+            if len(q) >= self.limit:
+                return False
+            q.append(now)
+            return True
 
     def reset(self, key: str) -> None:
         """Forget this key's events (after a successful login)."""
-        self._events.pop(key, None)
+        with self._lock:
+            self._events.pop(key, None)
+
+    def __len__(self) -> int:
+        """Return the number of keys currently tracked."""
+        return len(self._events)
 
 
 def check_secret(given: str, expected: str) -> bool:

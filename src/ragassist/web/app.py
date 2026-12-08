@@ -120,8 +120,8 @@ def _require_json(request: Request) -> None:
 
 def _require_token(request: Request, authorization: str | None) -> None:
     expected = _settings(request).admin_api_token.get_secret_value()
-    given = (authorization or "").removeprefix("Bearer ").strip()
-    if not check_secret(given, expected):
+    scheme, _, given = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not check_secret(given.strip(), expected):
         raise HTTPException(status_code=401, detail="invalid or missing bearer token")
 
 
@@ -216,14 +216,11 @@ def _register_public(app: FastAPI) -> None:
     def chat(request: Request) -> HTMLResponse:
         return _page(request, "chat.html", nav="chat", examples=EXAMPLES)
 
-    @app.post("/api/ask")
+    @app.post("/api/ask", dependencies=[Depends(_require_json)])
     async def api_ask(request: Request, body: AskBody) -> JSONResponse:
-        _require_json(request)
         limiter: SlidingWindow = request.app.state.ask_limit
-        client = _client(request)
-        if limiter.blocked(client):
+        if not limiter.allow(_client(request)):
             raise HTTPException(status_code=429, detail="too many questions, wait a minute")
-        limiter.hit(client)
         assistant: Assistant = request.app.state.assistant
         try:
             result = await run_in_threadpool(assistant.ask, body.question)
@@ -235,9 +232,8 @@ def _register_public(app: FastAPI) -> None:
             payload["escalation_token"] = escalation_token(secret, result.question_id)
         return JSONResponse(payload)
 
-    @app.post("/api/escalations", status_code=201)
+    @app.post("/api/escalations", status_code=201, dependencies=[Depends(_require_json)])
     def api_escalate(request: Request, body: EscalateBody, session: SessionDep) -> JSONResponse:
-        _require_json(request)
         secret = _settings(request).session_secret.get_secret_value()
         if not check_secret(body.token, escalation_token(secret, body.question_id)):
             raise HTTPException(status_code=403, detail="invalid escalation token")
@@ -273,14 +269,14 @@ def _register_admin_ui(app: FastAPI) -> None:
         require_csrf(request, csrf)
         settings = _settings(request)
         throttle: SlidingWindow = request.app.state.login_throttle
-        key = f"{_client(request)}|{username.lower()}"
-        if throttle.blocked(key):
+        # Keyed by address only: failures for "admin" from elsewhere cannot lock the admin out.
+        key = _client(request)
+        if not throttle.allow(key):
             log.warning("login.throttled")
             return _page(request, "login.html", error="Too many attempts. Try again later.")
         ok_user = check_secret(username, settings.admin_username)
         ok_pass = check_secret(password, settings.admin_password.get_secret_value())
         if not (ok_user and ok_pass):
-            throttle.hit(key)
             log.warning("login.failed")
             return _page(request, "login.html", error="Wrong username or password.")
         throttle.reset(key)
@@ -463,6 +459,7 @@ def _register_admin_api(app: FastAPI) -> None:
         _document_action(session, doc_id, action, "api")
         session.commit()
         doc = session.get(Document, doc_id)
-        assert doc is not None  # noqa: S101 - _document_action checked it exists
+        if doc is None:  # deleted between the action and this read
+            raise HTTPException(status_code=404, detail="no such document")
         session.refresh(doc)
         return JSONResponse(_doc_json(doc))

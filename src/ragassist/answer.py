@@ -11,7 +11,7 @@ import random
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import Engine, insert, text
@@ -192,17 +192,18 @@ class Assistant:
         prompt = build_prompt(question, sources)
 
         reserved = len(prompt.system + prompt.user) // 4 + s.llm_max_output_tokens
-        if self.enforce_budget and not self._reserve(reserved):
+        day = datetime.now(UTC).date()  # settle against the day the tokens were reserved on
+        if self.enforce_budget and not self._reserve(day, reserved):
             return _refuse(Reason.BUDGET_EXHAUSTED, found)
         try:
             completion = complete_with_retries(self.provider, prompt, s, self.sleep)
         except LlmError as exc:
             if self.enforce_budget:
-                self._adjust(-reserved)
+                self._adjust(day, -reserved)
             log.warning("llm.failed", provider=self.provider.name, error=str(exc))
             return _refuse(Reason.LLM_UNAVAILABLE, found)
         if self.enforce_budget:
-            self._adjust(completion.input_tokens + completion.output_tokens - reserved)
+            self._adjust(day, completion.input_tokens + completion.output_tokens - reserved)
 
         try:
             draft = parse_draft(completion.text)
@@ -238,23 +239,23 @@ class Assistant:
             output_tokens=completion.output_tokens,
         )
 
-    def _reserve(self, tokens: int) -> bool:
+    def _reserve(self, day: date, tokens: int) -> bool:
         """Reserve worst-case tokens for one call; False if today's budget would be exceeded."""
         with self.engine.begin() as conn:
             row = conn.execute(
                 _RESERVE,
                 {
-                    "day": datetime.now(UTC).date(),
+                    "day": day,
                     "n": tokens,
                     "budget": self.settings.llm_daily_token_budget,
                 },
             ).first()
         return row is not None
 
-    def _adjust(self, delta: int) -> None:
+    def _adjust(self, day: date, delta: int) -> None:
         if delta:
             with self.engine.begin() as conn:
-                conn.execute(_ADJUST, {"day": datetime.now(UTC).date(), "delta": delta})
+                conn.execute(_ADJUST, {"day": day, "delta": delta})
 
     def _record(self, question: str, result: AnswerResult, started: float) -> int:
         with self.engine.begin() as conn:

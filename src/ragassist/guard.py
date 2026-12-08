@@ -6,6 +6,8 @@ An answer is shown only if all of these hold; otherwise the user gets
 1. Retrieval confidence: the best chunk's cross-encoder score reaches a threshold
    (checked before the model is called, in `ragassist.answer`).
 2. Well-formed output: strict JSON, one to six sentences, each at most 600 characters.
+   (The prompt asks for at most four; the slack keeps a slightly long but correct
+   answer from being refused.)
 3. Citations: every sentence cites at least one source, and only sources that were
    actually shown to the model.
 4. Numbers: every number in a sentence appears in the sources it cites.

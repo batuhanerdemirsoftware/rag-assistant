@@ -1,6 +1,6 @@
 # Eval report
 
-Generated 2026-12-08T06:58:46+00:00 with provider `mock`, embedder `bge-small-en-v1.5`, MIN_RERANK_SCORE=0.0, MIN_SENTENCE_SUPPORT=0.5, top k=4.
+Generated 2026-12-08T07:15:34+00:00 with provider `mock`, embedder `bge-small-en-v1.5`, MIN_RERANK_SCORE=0.0, MIN_SENTENCE_SUPPORT=0.5, top k=4.
 
 | Metric | Dev (tuning) | Test (held out) | All |
 |---|---|---|---|

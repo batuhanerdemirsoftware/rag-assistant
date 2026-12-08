@@ -125,7 +125,7 @@ def test_ask_input_checks(client: TestClient, seeded: None) -> None:
     as_form = client.post(
         "/api/ask", content='{"question": "q"}', headers={"content-type": "text/plain"}
     )
-    assert as_form.status_code in (415, 422)
+    assert as_form.status_code == 415
 
 
 def test_ask_rate_limit(migrated: None, seeded: None) -> None:
@@ -144,6 +144,7 @@ def test_body_limits(client: TestClient) -> None:
         headers={"content-type": "application/json"},
     )
     assert unsized.status_code == 411
+    assert "default-src" in unsized.headers["content-security-policy"]  # headers on early errors
 
 
 def test_admin_pages_need_login(client: TestClient) -> None:
@@ -159,6 +160,11 @@ def test_login_csrf_failures_and_throttle(migrated: None) -> None:
     assert "Wrong username or password" in login(client, "nope").text
     assert "Wrong username or password" in login(client, "nope").text
     assert "Too many attempts" in login(client).text  # blocked even with the right password
+    # The throttle is per address: another user name from the same address is blocked too.
+    other = client.post(
+        "/login", data={"csrf": csrf(client, "/login"), "username": "x", "password": "y"}
+    )
+    assert "Too many attempts" in other.text
 
 
 def test_login_logout(admin: TestClient) -> None:
@@ -226,6 +232,10 @@ def test_eval_page(admin: TestClient, tmp_path: Any, migrated: None) -> None:
 def test_admin_api(client: TestClient, owner_engine: Engine) -> None:
     assert client.get("/api/documents").status_code == 401
     assert client.get("/api/documents", headers={"Authorization": "Bearer nope"}).status_code == 401
+    raw = {"Authorization": API["Authorization"].removeprefix("Bearer ")}
+    assert client.get("/api/documents", headers=raw).status_code == 401  # scheme required
+    lower = {"Authorization": API["Authorization"].replace("Bearer", "bearer")}
+    assert client.get("/api/documents", headers=lower).status_code == 200
     files = {"file": ("faq.md", b"# FAQ\n\n## Parking\n\nBay 7.", "text/markdown")}
     created = client.post("/api/documents", headers=API, files=files, data={"title": "FAQ"})
     assert (created.status_code, created.json()) == (201, {"id": 1, "created": True})

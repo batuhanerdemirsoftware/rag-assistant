@@ -59,16 +59,6 @@ def _login(page: Page) -> None:
     page.wait_for_load_state("networkidle")
 
 
-def _cropped(page: Page, path: Path, margin: int = 32) -> None:
-    """Screenshot at 1600 px width, cut below the content, at most 1000 px high."""
-    bottom = page.evaluate(
-        "Math.ceil([...document.querySelector('main').children]"
-        ".filter(e => e.tagName !== 'SCRIPT').pop().getBoundingClientRect().bottom)"
-    )
-    height = min(int(bottom) + margin, SIZE["height"])
-    page.screenshot(path=path, clip={"x": 0, "y": 0, "width": SIZE["width"], "height": height})
-
-
 def cover(out: Path) -> None:
     """Portfolio cover rendered from the bundled static HTML (makes no requests)."""
     with sync_playwright() as pw:
@@ -89,7 +79,7 @@ def shots(out: Path) -> None:
         _ask(page, "Can I carry unused vacation days over to next year?")
         _ask(page, "What is the hotel budget per night when I travel?")
         page.locator(".cite").last.click()
-        _cropped(page, out / "01-cited-answer.png")
+        page.screenshot(path=out / "01-cited-answer.png")
 
         _open(page, "/")
         _ask(page, "What is the vesting schedule for stock options?")
@@ -97,11 +87,11 @@ def shots(out: Path) -> None:
         page.locator(".escalate button").click()
         page.locator("text=Escalated as ticket").wait_for()
         _ask(page, "Does the company pay for a gym membership for my partner?")
-        _cropped(page, out / "02-refusal-escalation.png")
+        page.screenshot(path=out / "02-refusal-escalation.png")
 
         _login(page)
         _open(page, "/admin")
-        _cropped(page, out / "03-document-admin.png")
+        page.screenshot(path=out / "03-document-admin.png")
         _open(page, "/admin/eval")
         page.evaluate("document.body.style.zoom = '0.8'")
         page.screenshot(path=out / "04-eval-report.png")
