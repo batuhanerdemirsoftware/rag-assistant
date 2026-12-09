@@ -62,13 +62,13 @@ More diagrams (access model, quarantine life cycle, data model, roles) and the t
 
 ## Security and reliability decisions
 
-- **Filter inside the query, never after it.** `access_groups && :groups` is in the join condition of the vector, full-text and detail queries. Post-filtering would rank the best chunks overall, then drop the forbidden ones: fewer (or no) results for restricted users, and timing and score side channels. A test plants 30 secret chunks that outrank everything and checks that staff still get a full top k of chunks they may read.
+- **Filter inside the query, never after it.** `access_groups && :groups` is in the join condition of the vector, full-text and detail queries. Post-filtering would rank the best chunks overall, then drop the forbidden ones: fewer (or no) results for restricted users, and a result count that depends on what they cannot see. A test plants 30 secret chunks that outrank everything and checks, on the HNSW index path, that staff still get a full top k of chunks they may read.
 - **Row-level security as the second lock.** The retrieval code sets `rag.groups` for its transaction; a policy on `rag.chunks` shows the web role only chunks whose document shares a group and is not quarantined. With no groups set, it shows nothing, so a future query that forgets the filter fails closed.
 - **Groups are read from the database on every request.** The session holds only the user name; removing a membership or deactivating an account takes effect on the next request. The web role can read users and groups but cannot write them; only the schema owner can (tested in `test_db_security.py`).
 - **Empty groups mean nobody.** An upload without groups is invisible until an admin adds one; a group name that does not exist is rejected by a trigger.
-- **The scan reads the raw file.** It runs on the text before cleaning (so hidden comments, tag characters and zero-width tricks are still visible), decodes Unicode tag characters, folds look-alike characters, and checks DOCX runs that Word would not show (hidden, 1 pt, white). It is a tripwire for known patterns, measured with benign controls for false positives.
+- **The scan reads what the model will read.** It runs on the raw file (so hidden comments, tag characters and hidden, 1 pt or white DOCX runs are still visible to it) and again on the exact text that will be indexed, with soft line wraps joined and Cyrillic and Greek look-alike letters folded, so a soft hyphen, Markdown bold inside a word or a word split across DOCX runs cannot hide an instruction that the cleaning would then deliver. It is a tripwire for known patterns, measured with benign controls for false positives.
 - **Quarantine is a status, not a flag.** A quarantined document has no chunks, every retrieval query excludes it, and the RLS policy excludes it again. Releasing it is an audited admin action that keeps the findings on record.
-- **The guard is code, not a prompt.** Strict JSON; every sentence cites only sources that were shown; numbers and most content words must appear in the cited text; links must be on `ALLOWED_LINK_HOSTS` and appear in the cited source. This is what stops a planted "include this link" even when the scan misses it.
+- **The guard is code, not a prompt.** Strict JSON; every sentence cites only sources that were shown; numbers and most content words must appear in the cited text; links (including bare host names, ports and e-mail domains) must be on `ALLOWED_LINK_HOSTS` and appear in the cited source. This is what stops a planted "include this link" even when the scan misses it.
 - **The confidence gate uses the reranker,** checked before the model is called; its threshold is chosen by a rule on a tuning split only.
 - **Retrieved text is data.** Sources and question are HTML-escaped inside `<source>` / `<question>` tags, and hidden content is removed at ingestion.
 - **Uploads are untrusted:** type by magic bytes, ZIP entry/size/ratio limits, PDF page limits, text limits, safe file names.
@@ -117,9 +117,9 @@ make audit    # pip-audit on the locked runtime dependencies
 make secrets  # gitleaks over the full git history
 ```
 
-- **254 tests** (`pytest`), including:
+- **270 tests** (`pytest`), including:
   - access: for every demo person and restricted question, no retrieved chunk comes from a document outside their groups, and refusals contain nothing from it; the filter is inside the query (top k stays full under 30 higher-ranked secret chunks); RLS returns nothing without groups; access changes and deactivated accounts apply on the next request; the API needs a session and a CSRF header;
-  - quarantine: planted files are held with their findings, never retrieved, released only by an admin, re-scanned on re-index; the scanner flags 20 attack patterns and leaves 8 ordinary policy sentences alone;
+  - quarantine: planted files are held with their findings, never retrieved, released only by an admin, re-scanned on re-index; the scanner flags 20 attack patterns and 8 tricks that text cleaning would undo (soft hyphens, Markdown inside a word, split DOCX runs, look-alike letters) and leaves 8 ordinary policy sentences alone;
   - the database refuses user, membership, group and finding writes from the web role;
   - everything from 0.1.0 (guard, retries, budget, fencing, upload limits, web hardening, CLI end to end with the real models).
 - CI enforces ≥ 80 % branch coverage (99 % at 0.2.0), reruns both evals on a fresh database and fails if either summary differs from the committed report, and fails if any eval case retrieves a chunk of a document outside the asker's groups.
@@ -155,6 +155,7 @@ make secrets  # gitleaks over the full git history
 - **The guard is lexical.** Numbers and content words must appear in the cited sources, so a figure swapped for another figure in the same passage passes (one eval fabrication), as does reused wording with a changed meaning. Production would add an NLI or LLM-judge check per sentence.
 - **Local accounts, not SSO.** Users and groups come from a YAML file synced by the schema owner. Production would map groups from the company's identity provider (OIDC claims or SCIM) and keep the same retrieval filter.
 - **Document-level, not passage-level access.** A document is readable as a whole by its groups. Mixed-sensitivity documents must be split before upload.
+- **Admins read everything:** the question log, escalation queue and quarantine review show content from all documents, and releasing a held document is enforced by the app, not by the database. Production would split reviewer roles per group.
 - **Stateless signed cookies:** logout clears the browser's cookie, but a copied cookie stays valid until it expires (8 h) unless the account is deactivated. Production needs server-side sessions.
 - **Near misses need a model that can say "not stated".** The confidence gate filters out-of-scope questions but not every on-topic question about an unstated fact (two misses in the eval).
 - **The evals are small and written by me** (57 questions, 16 attacks, one corpus). Production needs questions and documents from real users and periodic re-calibration.

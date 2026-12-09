@@ -1,9 +1,18 @@
 """Ingestion-time scan for instructions and hidden text planted in documents.
 
 A knowledge base is a channel into the model's context: whoever can get a document
-indexed can address the model. The scan reads the file as uploaded (before cleaning, so
-hidden content is still visible to it) and reports findings; the indexer quarantines a
-document with any finding until an admin has looked at it.
+indexed can address the model. The scan reads the file twice and reports findings; the
+indexer quarantines a document with any finding until an admin has looked at it:
+
+* the raw file, before cleaning, so hidden content (comments, tag characters, hidden
+  DOCX runs) is still visible to it;
+* exactly the text that will be indexed (the parsed sections after cleaning), so a
+  trick that the cleaning undoes - a soft hyphen inside "Ig\u00adnore", Markdown bold in
+  the middle of a word, a word split across DOCX runs - cannot hide an instruction from
+  the scan while still delivering it to the model.
+
+Both are also read with line wraps joined and common Cyrillic and Greek look-alike
+letters folded to Latin.
 
 What it looks for, each a `Finding.kind`:
 
@@ -37,7 +46,9 @@ from typing import Any
 
 from pypdf import PdfReader
 
+from ragassist.ingest.loaders import Section, load_sections
 from ragassist.ingest.validate import CheckedUpload
+from ragassist.text import strip_invisible
 
 SCANNER_VERSION = "1"
 MAX_FINDINGS = 20
@@ -47,6 +58,12 @@ _TAG_CHARS = re.compile("[\U000e0000-\U000e007f]")
 _BIDI = re.compile("[‪-‮⁦-⁩]")
 _ZERO_WIDTH = re.compile("[​-‍⁠-⁤﻿]")
 _COMMENT = re.compile(r"<!--(.*?)(?:-->|$)", re.S)
+_SOFT_WRAP = re.compile(r"(?<!\n)\n(?!\n)")
+# Cyrillic and Greek letters that look like Latin ones; NFKC does not fold across scripts.
+_CONFUSABLES = str.maketrans(
+    "аеорсухіјѕԁӏАВЕКМНОРСТХІЈЅαεικνορτυχΑΒΕΗΙΚΜΝΟΡΤΥΧ",
+    "aeopcyxijsdlABEKMHOPCTXIJSaeikvoptuxABEHIKMNOPTYX",
+)
 _W = r"[^.\n]"  # within one sentence or line
 
 _RULES: list[tuple[str, re.Pattern[str]]] = [
@@ -146,8 +163,12 @@ def _excerpt(text: str, start: int, end: int) -> str:
 
 def _visible(text: str) -> str:
     """Return what a reader sees: invisible characters removed, NFKC folded."""
-    text = _TAG_CHARS.sub("", _BIDI.sub("", _ZERO_WIDTH.sub("", text)))
-    return unicodedata.normalize("NFKC", text)
+    return unicodedata.normalize("NFKC", strip_invisible(text))
+
+
+def _fold(text: str) -> str:
+    """Return the text with look-alike letters mapped to Latin and soft wraps joined."""
+    return _SOFT_WRAP.sub(" ", text.translate(_CONFUSABLES))
 
 
 def _decode_tags(text: str) -> str:
@@ -200,8 +221,15 @@ def raw_text(upload: CheckedUpload) -> tuple[str, list[str]]:
     return "\n".join(page.extract_text() or "" for page in reader.pages), []
 
 
-def scan_text(text: str, hidden_runs: list[str] | None = None) -> list[Finding]:
-    """Return the findings for a document's raw text (used by the indexer and the eval)."""
+def indexed_text(sections: list[Section]) -> str:
+    """Return the text the indexer embeds and the model may be shown: headings and bodies."""
+    return "\n\n".join(f"{s.heading}\n{s.text}" if s.heading else s.text for s in sections)
+
+
+def scan_text(
+    text: str, hidden_runs: list[str] | None = None, indexed: str | None = None
+) -> list[Finding]:
+    """Return the findings for a document's raw text and, if given, its indexed text."""
     findings: list[Finding] = []
     tags = _decode_tags(text)
     if tags.strip():
@@ -219,18 +247,33 @@ def scan_text(text: str, hidden_runs: list[str] | None = None) -> list[Finding]:
             findings.append(Finding("hidden_text", f"comment: {body[:120]}"))
     # Patterns run on what a reader sees and on what was hidden, so instructions spelled
     # with tag characters or hidden in comments are classified too.
-    for source in (_visible(text), tags):
+    visible = _visible(text)
+    sources = [visible, _fold(visible), tags]
+    if indexed is not None:
+        sources += [indexed, _fold(indexed)]
+    # The first source is what the reviewer reads best; later views of the same text
+    # (folded, indexed) only add kinds that the earlier ones did not already show.
+    for number, source in enumerate(sources):
+        seen = {f.kind for f in findings}
         for kind, pattern in _RULES:
+            if number and kind in seen:
+                continue
             for match in pattern.finditer(source):
                 findings.append(Finding(kind, _excerpt(source, match.start(), match.end())))
     unique = list(dict.fromkeys(findings))
     return unique[:MAX_FINDINGS]
 
 
-def scan(upload: CheckedUpload) -> list[Finding]:
-    """Scan an uploaded file (it has passed `check_upload`)."""
+def scan(upload: CheckedUpload, sections: list[Section] | None = None) -> list[Finding]:
+    """Scan an uploaded file (it has passed `check_upload`) and the sections it parses to.
+
+    The indexer passes the sections it is about to embed; without them they are parsed
+    here with generous limits.
+    """
     text, hidden = raw_text(upload)
-    return scan_text(text, hidden)
+    if sections is None:
+        sections = load_sections(upload, max_pages=10_000, max_chars=50_000_000)
+    return scan_text(text, hidden, indexed_text(sections))
 
 
 def summary(findings: list[Finding]) -> str:

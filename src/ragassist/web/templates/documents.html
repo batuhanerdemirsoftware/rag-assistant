@@ -38,7 +38,7 @@
           {% if d.error %}<div class="error small">{{ d.error }}</div>{% endif %}
           {% if d.reviewed_by %}<div class="small muted">Released by {{ d.reviewed_by }} after review ({{ d.findings | length }} finding{{ '' if d.findings | length == 1 else 's' }})</div>{% endif %}</td>
         <td>
-          {% if d.access_groups %}<span class="tabs">{% for g in d.access_groups %}<span class="tab g-{{ g }}">{{ groups.get(g, g) }}</span>{% endfor %}</span>
+          {% if d.access_groups %}<span class="tabs" role="group" aria-label="Readable by">{% for g in d.access_groups %}<span class="tab g-{{ g }}">{{ groups.get(g, g) }}</span>{% endfor %}</span>
           {% else %}<span class="nobody">Nobody yet</span>{% endif %}
           <details class="edit-access"><summary>Change</summary>
             <form method="post" action="/admin/documents/{{ d.id }}/access">

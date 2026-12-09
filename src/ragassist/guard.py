@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -51,12 +52,27 @@ class Reason(StrEnum):
     UNSAFE_LINK = "unsafe_link"
 
 
-# Anything that a browser or a reader would follow: scheme links, www. hosts, and bare
-# host names with a path ("collector.attacker.example/q").
+# Anything a reader could follow or type in: scheme links, www. hosts, host names with
+# a path or a port, e-mail domains, and bare host names on common or reserved TLDs. The
+# chat shows plain text, so "evil.example" is as usable to an attacker as a full URL.
+_TLDS = (
+    "com|net|org|io|co|example|test|invalid|local|info|biz|app|dev|ai|me|xyz|site|"
+    "online|top|link|live|page|cloud|zip|mov|ru|cn|uk|de|fr|tk|ly|gl|sh|cc|to|us|eu"
+)
 _LINK = re.compile(
-    r"\b(?:https?://|www\.)[^\s<>\"')\]]+|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+/[^\s<>\"')\]]*",
+    r"\b(?:https?://|www\.)[^\s<>\"')\]]+"
+    r"|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+(?::\d{1,5})?/[^\s<>\"')\]]*"
+    r"|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+:\d{2,5}\b"
+    r"|(?<=@)[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b"
+    rf"|\b(?:[a-z0-9][a-z0-9-]*\.)+(?:{_TLDS})\b",
     re.I,
 )
+# Dots that browsers accept in host names besides "." (NFKC does not fold all of them).
+_DOTS = str.maketrans({"\u3002": ".", "\uff0e": ".", "\uff61": "."})
+
+
+def _normal(text: str) -> str:
+    return unicodedata.normalize("NFKC", text).translate(_DOTS)
 
 
 class DraftSentence(BaseModel):
@@ -107,6 +123,7 @@ def _host(link: str) -> str:
 
 def link_problem(sentence: str, cited: str, allowed_hosts: Sequence[str]) -> str | None:
     """Why a link in this sentence may not be shown, or None if every link is fine."""
+    sentence, cited = _normal(sentence), _normal(cited)
     for match in _LINK.finditer(sentence):
         link = match.group(0).rstrip(".,;:")
         host = _host(link)

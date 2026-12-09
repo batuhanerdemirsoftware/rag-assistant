@@ -78,7 +78,7 @@ button.secondary:hover { background: #e6e1ee; }
 button.danger { background: var(--held); border-color: var(--held); padding: 7px 14px; font-size: 13px; }
 button.danger:hover { background: #7a1912; border-color: #7a1912; }
 input[type=text], input[type=password], textarea { width: 100%; font: 400 15px/1.4 var(--sans); color: var(--ink);
-  padding: 10px 12px; border: 1.5px solid #b9afc6; border-radius: var(--radius); background: var(--sheet); }
+  padding: 10px 12px; border: 1.5px solid #857a94; border-radius: var(--radius); background: var(--sheet); }
 input:focus, textarea:focus { border-color: var(--act); }
 label { display: block; font-weight: 600; font-size: 14px; }
 label input, label textarea { margin-top: 6px; font-weight: 400; }
@@ -111,7 +111,7 @@ legend { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
 .log { list-style: none; margin: 0; padding: 24px 0; flex: 1; display: flex; flex-direction: column; gap: 22px; }
 .empty p { font: 400 19px/1.5 var(--serif); color: var(--ink-2); max-width: 56ch; margin: 24px 0 16px; }
 .examples { display: flex; flex-wrap: wrap; gap: 8px; }
-.example { background: transparent; color: var(--ink); border: 1.5px solid #b9afc6; font-weight: 500; padding: 8px 14px; }
+.example { background: transparent; color: var(--ink); border: 1.5px solid #857a94; font-weight: 500; padding: 8px 14px; }
 .example:hover { background: var(--hi-soft); border-color: var(--ink); }
 .question { align-self: flex-end; max-width: 70%; font-weight: 600; font-size: 16px; padding: 6px 0 6px 14px;
   border-left: 3px solid var(--act); }

@@ -40,6 +40,11 @@ STOPWORDS = frozenset(
 )
 
 
+def strip_invisible(text: str) -> str:
+    """Remove the invisible and formatting characters that `clean` removes."""
+    return _INVISIBLE.sub("", text)
+
+
 def clean(text: str) -> str:
     """Normalise extracted text and remove content a reader cannot see.
 

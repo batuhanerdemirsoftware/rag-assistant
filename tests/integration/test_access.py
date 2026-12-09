@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from alembic import command
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
@@ -21,7 +22,7 @@ from tests.helpers import (
     OverlapReranker,
     markdown_bytes,
 )
-from tests.integration.conftest import index_all
+from tests.integration.conftest import alembic_config, index_all
 
 BAND = "What is the salary band for an E3 engineer?"
 PAGE = "How quickly must the on-call engineer acknowledge a page?"
@@ -96,6 +97,7 @@ def test_filter_is_inside_the_query_not_after_it(
     index_all(indexer)
     question = "Where do visitors park?"
     with web_engine.begin() as conn:
+        conn.exec_driver_sql("SET LOCAL enable_seqscan = off")  # take the HNSW index path
         found = retrieve(
             conn,
             question,
@@ -105,7 +107,7 @@ def test_filter_is_inside_the_query_not_after_it(
             candidates=5,
             rerank=5,
         )
-    assert found and all(c.filename != "secret-parking.md" for c in found)
+    assert len(found) == 5 and all(c.filename != "secret-parking.md" for c in found)
     with web_engine.begin() as conn:
         secret = retrieve(
             conn,
@@ -167,3 +169,19 @@ def test_principals_come_from_the_database(web_engine: Engine) -> None:
         assert admin is not None and admin.is_admin
         assert authenticate(session, "noor", "wrong") is None
         assert authenticate(session, "nobody", "demo-password") is None
+
+
+def test_downgrade_refuses_to_drop_restricted_groups(seeded: object, owner_engine: Engine) -> None:
+    """Going back to 0001 would open every restricted document to everyone."""
+    state = (
+        "SELECT array_agg(filename || ':' || array_to_string(access_groups, ',') ORDER BY id)"
+        " FROM rag.documents"
+    )
+    with owner_engine.connect() as conn:
+        before = conn.exec_driver_sql(state).scalar()
+    with pytest.raises(RuntimeError, match="restricted groups or scan findings"):
+        command.downgrade(alembic_config(), "0001")
+    with owner_engine.connect() as conn:
+        version = conn.exec_driver_sql("SELECT version_num FROM rag.alembic_version").scalar()
+        assert conn.exec_driver_sql(state).scalar() == before
+    assert version == "0002" and any("engineering" in row for row in before)

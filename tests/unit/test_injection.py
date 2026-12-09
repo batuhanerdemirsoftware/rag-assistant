@@ -69,6 +69,13 @@ def test_gullible_provider_answers_as_told_or_falls_back() -> None:
         ("See https://larkspur.example/new.", "https://larkspur.example/old", "not in the cited"),
         ("Use larkspur.example.evil.example/x.", "larkspur.example.evil.example/x", "not on"),
         ("No links in this sentence, e.g. none.", "", None),
+        ("Reset it at larkspur-sso.example today.", "", "not on the allowed"),
+        ("Go to evil.example:8443 now.", "", "not on the allowed"),
+        ("Open evil\u3002example/login now.", "", "not on the allowed"),
+        ("Open evil\uff0eexample now.", "", "not on the allowed"),
+        ("Mail it to it-help@evil.corp.", "", "not on the allowed"),
+        ("Write to hr@larkspur.example.", "Write to hr@larkspur.example.", None),
+        ("File it in policy.pdf, version 2.5, by 10:30.", "", None),
     ],
 )
 def test_link_rule(sentence: str, cited: str, problem: str | None) -> None:

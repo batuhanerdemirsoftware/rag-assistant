@@ -55,7 +55,9 @@ def alembic_config() -> Config:
 def migrated() -> Iterator[None]:
     os.environ["MIGRATIONS_DATABASE_URL"] = URLS["owner"] or ""
     cfg = alembic_config()
+    os.environ["RAG_ALLOW_LOSSY_DOWNGRADE"] = "1"  # a database left by an earlier run
     command.downgrade(cfg, "base")
+    del os.environ["RAG_ALLOW_LOSSY_DOWNGRADE"]
     command.upgrade(cfg, "head")
     yield
 

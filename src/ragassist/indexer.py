@@ -141,7 +141,7 @@ class Indexer:
         sections = load_sections(  # parses (and rejects) the file before the scan reads it
             upload, self.settings.max_pdf_pages, self.settings.max_extracted_chars
         )
-        findings = [f.to_json() for f in scan(upload)]
+        findings = [f.to_json() for f in scan(upload, sections)]
         if findings and not override:
             return self._quarantine(lease, findings)
         chunks = chunk_sections(sections)

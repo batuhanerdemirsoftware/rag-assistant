@@ -26,7 +26,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - Source labels no longer repeat a Markdown document's title.
 
 ### Independent review
-- See the "Independent review" notes below once the review has run.
+A fresh reviewer found no way to retrieve, be shown or be cited a document outside one's groups (SQL filter, RLS, sessions, CSRF and escalation tokens traced and probed live). Findings and fixes:
+- High: the scan read the raw file, but the indexer embeds cleaned text, so a soft hyphen, LRM or variation selector inside "Ignore", Markdown bold or a code span inside a word, a word split across DOCX runs, a soft line wrap or a Cyrillic look-alike letter hid an instruction from the scan that the model then received (reproduced end to end). The scan now also reads exactly the indexed text, joins soft wraps and folds Cyrillic and Greek look-alikes; eight regression tests.
+- Medium: downgrading to 0001 and upgrading again silently made every restricted document readable by all staff and dropped quarantine. The downgrade now refuses while any document has restricted groups or findings, unless `RAG_ALLOW_LOSSY_DOWNGRADE=1`; tested with data.
+- Medium-low: the link rule missed bare host names, `host:port`, e-mail domains and ideographic dots. All are now links for the rule; seven new cases.
+- Low: the "full top k" test did not assert a full top k and ran on a sequential scan. It now asserts k results on the HNSW index path.
+- Low: the threat model implied the database protects the release of a quarantined document, and did not say that admins read all content. Both are now stated in THREAT-MODEL, SECURITY and README Limitations.
+- Nits: input and button border contrast raised to 3.6:1 (WCAG 1.4.11); group tabs are labelled groups for screen readers; the cited-passages panel is a live region; the unauthenticated `/health` document count is documented as accepted; doc wording fixed.
 
 ## [0.1.0] - 2026-12-08
 

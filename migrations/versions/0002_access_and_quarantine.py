@@ -21,6 +21,8 @@ Create Date: 2026-12-09
 
 from __future__ import annotations
 
+import os
+
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -151,7 +153,22 @@ def upgrade() -> None:
     op.execute(SQL_UP)
 
 
+LOSSY = (
+    f"SELECT count(*) FROM {S}.documents WHERE access_groups <> '{{all-staff}}' "
+    "OR status = 'quarantined' OR findings <> '[]'::jsonb"
+)
+
+
 def downgrade() -> None:
+    # 0001 has no access control and no scan: going back would make every restricted
+    # document readable by everyone (and re-upgrading cannot know the old groups), and
+    # a held document would be indexed unscanned. Refuse unless explicitly told to.
+    lossy = op.get_bind().execute(sa.text(LOSSY)).scalar_one()
+    if lossy and os.environ.get("RAG_ALLOW_LOSSY_DOWNGRADE") != "1":
+        raise RuntimeError(
+            f"{lossy} documents have restricted groups or scan findings that 0001 cannot "
+            "keep; set RAG_ALLOW_LOSSY_DOWNGRADE=1 to drop them anyway"
+        )
     op.execute(SQL_DOWN)
     op.drop_column("questions", "asked_by", schema=S)
     op.execute(f"UPDATE {S}.documents SET status = 'failed' WHERE status = 'quarantined'")
