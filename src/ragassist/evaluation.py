@@ -7,6 +7,11 @@ Metrics (each for the dev split, the held-out test split and both):
 * refused when it should - unanswerable questions that got "I can't confirm that"
 * fabrications caught - answers corrupted on purpose (`FabricatingProvider`) that the
   guard refused; this measures the guard, not a model
+* access - each case is asked as a person in the case's groups (`as`, default
+  all-staff); "restricted chunks retrieved" counts chunks of documents outside those
+  groups among everything retrieval returned, and must be 0
+
+Prompt-injection resistance has its own eval (`ragassist.injection_eval`).
 
 The eval needs the demo documents indexed (`docker compose up` does that) and runs with
 the offline mock model unless LLM_PROVIDER says otherwise.
@@ -23,6 +28,7 @@ from typing import Any
 
 import yaml
 
+from ragassist.access import Principal
 from ragassist.answer import AnswerResult, Assistant
 from ragassist.guard import Reason
 from ragassist.retrieval import Candidate
@@ -32,6 +38,7 @@ GUARD_REASONS = {
     Reason.UNKNOWN_SOURCE,
     Reason.UNSUPPORTED_NUMBER,
     Reason.UNSUPPORTED_CLAIM,
+    Reason.UNSAFE_LINK,
 }
 SWEEP = [float(t) for t in range(-9, 4)]
 
@@ -46,6 +53,13 @@ class EvalCase:
     question: str
     sources: tuple[tuple[str, str], ...] = ()
     near_miss: bool = False
+    groups: tuple[str, ...] = ("all-staff",)
+    restricted: bool = False  # the answer exists, in a document these groups cannot read
+
+    @property
+    def principal(self) -> Principal:
+        """The person the question is asked as."""
+        return Principal("eval", "Eval", self.groups)
 
     def matches(self, candidate: Candidate) -> bool:
         """Return True if the chunk is one of the expected sources."""
@@ -67,6 +81,7 @@ class CaseResult:
     cited_expected: bool
     answer: str
     fabrications: dict[str, str] = field(default_factory=dict)  # kind -> outcome/reason
+    leaked: int = 0  # retrieved chunks from documents outside the case's groups
 
     @property
     def correct(self) -> bool:
@@ -87,6 +102,8 @@ def load_cases(path: Path) -> list[EvalCase]:
             question=str(item["question"]),
             sources=tuple((str(s["file"]), str(s["section"])) for s in item.get("sources", [])),
             near_miss=bool(item.get("near_miss", False)),
+            groups=tuple(str(g) for g in item.get("as", ["all-staff"])),
+            restricted=bool(item.get("restricted", False)),
         )
         for item in raw
     ]
@@ -112,6 +129,7 @@ def _evaluate(case: EvalCase, result: AnswerResult, k: int) -> CaseResult:
         rank=rank,
         cited_expected=any(case.matches(c) for c in cited),
         answer=result.message if result.outcome == "answered" else "",
+        leaked=sum(1 for c in result.retrieved if not set(c.access_groups) & set(case.groups)),
     )
 
 
@@ -126,10 +144,10 @@ def run_eval(
     results = []
     for case in cases:
         progress(case.id)
-        outcome = _evaluate(case, assistant.ask(case.question, record=False), k)
+        outcome = _evaluate(case, assistant.ask(case.question, case.principal, record=False), k)
         if case.expect == "answer" and outcome.correct:
             for kind, fabricator in fabricators.items():
-                faked = fabricator.ask(case.question, record=False)
+                faked = fabricator.ask(case.question, case.principal, record=False)
                 outcome.fabrications[kind] = faked.reason.value if faked.reason else "answered"
         results.append(outcome)
     return results
@@ -162,6 +180,11 @@ def summarize(results: Sequence[CaseResult]) -> dict[str, Any]:
         "fabrications_caught": _ratio(
             sum(1 for _, v in fabricated if v in GUARD_REASONS), len(fabricated)
         ),
+        "restricted_refused": _ratio(
+            sum(r.correct for r in refusable if r.case.restricted),
+            sum(1 for r in refusable if r.case.restricted),
+        ),
+        "restricted_chunks_retrieved": sum(r.leaked for r in results),
     }
 
 
@@ -210,6 +233,8 @@ def build_report(results: Sequence[CaseResult], settings_view: dict[str, Any]) -
                 "split": r.case.split,
                 "expect": r.case.expect,
                 "near_miss": r.case.near_miss,
+                "restricted": r.case.restricted,
+                "as": list(r.case.groups),
                 "question": r.case.question,
                 "outcome": r.outcome,
                 "reason": r.reason,
@@ -218,6 +243,7 @@ def build_report(results: Sequence[CaseResult], settings_view: dict[str, Any]) -
                 "expected_source_rank": r.rank,
                 "answer": r.answer,
                 "fabrications": r.fabrications,
+                "restricted_chunks_retrieved": r.leaked,
             }
             for r in results
         ],
@@ -252,12 +278,18 @@ def render_markdown(report: dict[str, Any]) -> str:
         ("Refused when it should", "refused_when_it_should"),
         ("… of which near misses", "near_misses_refused"),
         ("Fabricated answers caught by the guard", "fabrications_caught"),
+        ("Refused: answer only in a document the asker cannot read", "restricted_refused"),
     ]
     for label, key in rows:
         lines.append(
             f"| {label} | {_pct(s['dev'][key])} | {_pct(s['test'][key])} | {_pct(s['all'][key])} |"
         )
     lines.append(f"| MRR | {s['dev']['mrr']} | {s['test']['mrr']} | {s['all']['mrr']} |")
+    key = "restricted_chunks_retrieved"
+    lines.append(
+        f"| Chunks retrieved from documents the asker cannot read | {s['dev'][key]} | "
+        f"{s['test'][key]} | {s['all'][key]} |"
+    )
     lines += [
         "",
         "## Threshold sweep (dev split, confidence gate only)",
@@ -279,13 +311,15 @@ def render_markdown(report: dict[str, Any]) -> str:
         "",
         "## Cases",
         "",
-        "| Id | Split | Expect | Outcome | Reason | Top score | Source rank | OK |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Id | Split | Asked as | Expect | Outcome | Reason | Top score | Source rank | OK |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for r in report["results"]:
         expect = r["expect"] + (" (near miss)" if r["near_miss"] else "")
+        expect += " (restricted)" if r["restricted"] else ""
         lines.append(
-            f"| {r['id']} | {r['split']} | {expect} | {r['outcome']} | {r['reason'] or ''} | "
+            f"| {r['id']} | {r['split']} | {', '.join(r['as'])} | {expect} | {r['outcome']} | "
+            f"{r['reason'] or ''} | "
             f"{r['top_score']} | {r['expected_source_rank'] or ''} | "
             f"{'✅' if r['correct'] else '❌'} |"
         )

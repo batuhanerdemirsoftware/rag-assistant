@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     min_rerank_score: float = 0.0  # cross-encoder logit of the best chunk
     min_sentence_support: float = 0.5  # share of a sentence's content words found in its sources
     max_question_chars: int = Field(default=500, ge=20)
+    # Links an answer may contain: only these hosts (and their subdomains), and only when
+    # the cited source contains the same link. Empty: no links at all.
+    allowed_link_hosts: str = "larkspur.example"
+
+    @property
+    def link_hosts(self) -> tuple[str, ...]:
+        """`allowed_link_hosts` as a tuple of lower-case host names."""
+        return tuple(h.strip().lower() for h in self.allowed_link_hosts.split(",") if h.strip())
 
     # LLM provider and its limits.
     llm_provider: Literal["mock", "gemini"] = "mock"
@@ -51,10 +59,12 @@ class Settings(BaseSettings):
     max_extracted_chars: int = Field(default=2_000_000, ge=1000)
 
     # Web UI and APIs.
-    admin_username: str = "admin"
     admin_password: SecretStr = SecretStr("")
     session_secret: SecretStr = SecretStr("")
     admin_api_token: SecretStr = SecretStr("")
+    demo_password: SecretStr = SecretStr("")  # the demo users in data/users.yaml
+    # Schema-owner connection: only `rag users` (run by the migrate service) uses it.
+    migrations_database_url: SecretStr = SecretStr("")
     cookie_secure: bool = False
     login_max_failures: int = 5
     login_window_seconds: int = 300

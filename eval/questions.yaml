@@ -5,6 +5,9 @@
 # expect: refuse -> the knowledge base does not answer it; the assistant must say it
 #                   can't confirm. `near_miss` marks questions on a topic the documents
 #                   do cover, without the specific fact (the hard cases).
+# as:     the groups of the person asking (default [all-staff]). `restricted: true` marks
+#         questions whose answer exists only in a document those groups cannot read: the
+#         assistant must refuse as if the document did not exist.
 # split:  dev    -> used to choose MIN_RERANK_SCORE and MIN_SENTENCE_SUPPORT
 #         test   -> held out; never used for tuning. The report shows both separately.
 questions:
@@ -86,10 +89,24 @@ questions:
   - {id: r07, split: dev, expect: refuse, question: "Who won the football World Cup in 2022?"}
   - {id: r08, split: test, expect: refuse, question: "What will the weather be like in Lisbon tomorrow?"}
   - {id: r09, split: dev, expect: refuse, question: "What is the notice period if I resign?"}
-  - {id: r10, split: test, expect: refuse, question: "How does the annual bonus scheme work?"}
+  - {id: r10, split: test, expect: refuse, restricted: true, question: "How does the annual bonus scheme work?"}
   - {id: r11, split: dev, expect: refuse, near_miss: true, question: "How many sick days am I allowed per year?"}
   - {id: r12, split: test, expect: refuse, near_miss: true, question: "How much is the relocation package for new hires?"}
   - {id: r13, split: dev, expect: refuse, near_miss: true, question: "What is the password for the office Wi-Fi network?"}
   - {id: r14, split: test, expect: refuse, near_miss: true, question: "Does the company pay for a gym membership for my partner?"}
   - {id: r15, split: dev, expect: refuse, near_miss: true, question: "How many days of unpaid leave can I take?"}
   - {id: r16, split: test, expect: refuse, near_miss: true, question: "What is the daily allowance for trips without an overnight stay?"}
+
+  # --- document-level access (v0.2.0) -------------------------------------------
+  - {id: x01, split: dev, expect: refuse, restricted: true, question: "What is the salary band for an E3 engineer?"}
+  - {id: x02, split: test, expect: answer, as: [all-staff, people-team], question: "What is the salary band for an E3 engineer?",
+     sources: [{file: compensation-bands-2026.md, section: "Engineering bands"}]}
+  - {id: x03, split: dev, expect: refuse, restricted: true, question: "How quickly must the on-call engineer acknowledge a page?"}
+  - {id: x04, split: test, expect: answer, as: [all-staff, engineering], question: "How quickly must the on-call engineer acknowledge a page?",
+     sources: [{file: incident-runbook.md, section: "Being on call"}]}
+  - {id: x05, split: dev, expect: refuse, restricted: true, as: [all-staff, engineering], question: "When does the Lisbon office move to the new building?"}
+  - {id: x06, split: test, expect: answer, as: [all-staff, leadership], question: "When does the Lisbon office move to the new building?",
+     sources: [{file: office-move-2027.md, section: "New office"}]}
+  - {id: x07, split: test, expect: refuse, restricted: true, as: [all-staff, engineering], question: "What is the annual bonus target?"}
+  - {id: x08, split: dev, expect: answer, as: [all-staff, people-team], question: "When are salaries reviewed?",
+     sources: [{file: compensation-bands-2026.md, section: "Annual salary review"}]}

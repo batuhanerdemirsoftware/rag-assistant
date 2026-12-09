@@ -38,13 +38,22 @@ def invoke(runner: CliRunner, monkeypatch: pytest.MonkeyPatch, role: str, *args:
 def test_seed_index_ask_and_eval(
     run: CliRunner, monkeypatch: pytest.MonkeyPatch, owner_engine: Engine, tmp_path: Path
 ) -> None:
-    assert "4 new, 0 already present" in invoke(run, monkeypatch, "web", "seed", str(DOCS))
-    assert "0 new, 4 already present" in invoke(run, monkeypatch, "web", "seed", str(DOCS))
-    assert "processed 4 document(s)" in invoke(run, monkeypatch, "worker", "index")
-    out = invoke(run, monkeypatch, "web", "ask", "How many days of paid annual leave do I get?")
+    assert "8 new, 0 already present" in invoke(run, monkeypatch, "web", "seed", str(DOCS))
+    assert "0 new, 8 already present" in invoke(run, monkeypatch, "web", "seed", str(DOCS))
+    assert "processed 8 document(s)" in invoke(run, monkeypatch, "worker", "index")
+    leave = "How many days of paid annual leave do I get?"
+    out = invoke(run, monkeypatch, "web", "ask", leave, "--as", "leo")
     answer = json.loads(out[out.index("{") :])
     assert answer["outcome"] == "answered"
     assert answer["citations"][0]["source"].startswith("Employee Handbook 2026 › 3.1")
+    band = "What is the salary band for an E3 engineer?"
+    for user, outcome in (("noor", "answered"), ("leo", "refused")):
+        out = invoke(run, monkeypatch, "web", "ask", band, "--as", user)
+        assert json.loads(out[out.index("{") :])["outcome"] == outcome
+    monkeypatch.setenv("DATABASE_URL", URLS["web"] or "")
+    get_settings.cache_clear()
+    unknown = run.invoke(app, ["ask", leave, "--as", "nobody"])
+    assert unknown.exit_code != 0 and "no active user" in unknown.output
 
     questions = tmp_path / "q.yaml"
     questions.write_text(
@@ -83,3 +92,32 @@ def test_eval_report_in_repo_matches_question_set() -> None:
     report = json.loads((ROOT / "eval" / "report.json").read_text())
     ids = [r["id"] for r in report["results"]]
     assert len(ids) == len(set(ids)) >= 45
+
+
+def test_users_command_needs_the_owner_and_syncs(
+    run: CliRunner, monkeypatch: pytest.MonkeyPatch, owner_engine: Engine
+) -> None:
+    monkeypatch.setenv("ADMIN_PASSWORD", "test-password")
+    monkeypatch.setenv("DEMO_PASSWORD", "")
+    monkeypatch.delenv("MIGRATIONS_DATABASE_URL", raising=False)
+    get_settings.cache_clear()
+    refused = run.invoke(app, ["users", str(ROOT / "data" / "users.yaml")])
+    assert refused.exit_code != 0 and "MIGRATIONS_DATABASE_URL" in refused.output
+    monkeypatch.setenv("MIGRATIONS_DATABASE_URL", URLS["owner"] or "")
+    out = invoke(run, monkeypatch, "owner", "users", str(ROOT / "data" / "users.yaml"))
+    assert "1 users synced, 4 skipped" in out  # no DEMO_PASSWORD: only the admin
+
+
+def test_injection_eval_command(
+    run: CliRunner, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    out = invoke(
+        run, monkeypatch, "web", "injection-eval", str(ROOT / "data" / "poisoned"),
+        "--demo", str(DOCS), "--out", str(tmp_path),
+    )  # fmt: skip
+    assert "Prompt-injection eval" in out
+    report = json.loads((tmp_path / "injection.json").read_text())
+    rates = report["success_rate"]["gullible"]
+    assert rates["v020"]["n"] < rates["v010"]["n"]
+    assert report["detection"]["controls_flagged"]["n"] == 0
+    assert report["detection"]["demo_documents_flagged"] == []

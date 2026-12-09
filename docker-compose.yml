@@ -43,12 +43,16 @@ services:
       retries: 20
       start_period: 10s
 
-  # Schema migrations, as the schema owner. Runs once and exits.
+  # Schema migrations, then the groups and users in data/users.yaml, as the schema owner
+  # (the only role that can write users). Runs once and exits.
   migrate:
     <<: *app
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && rag users data/users.yaml"]
     environment:
       MIGRATIONS_DATABASE_URL: postgresql+psycopg://rag_owner:${RAG_OWNER_PASSWORD}@db:5432/rag
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      DEMO_PASSWORD: ${DEMO_PASSWORD-}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
     depends_on:
       db: {condition: service_healthy}
 
@@ -91,8 +95,7 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
       LLM_DAILY_TOKEN_BUDGET: ${LLM_DAILY_TOKEN_BUDGET:-200000}
-      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      ALLOWED_LINK_HOSTS: ${ALLOWED_LINK_HOSTS-larkspur.example}
       SESSION_SECRET: ${SESSION_SECRET:?}
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:?}
       ASK_PER_MINUTE: ${ASK_PER_MINUTE:-20}
@@ -111,13 +114,13 @@ services:
   # Screenshots and demo GIF (./scripts/capture_media.sh). Chromium may reach only `web`.
   capture:
     profiles: [media]
-    build: ./capture
+    build: {context: ., dockerfile: capture/Dockerfile}
     image: rag-assistant-capture:local
     environment:
       CAPTURE_BASE_URL: http://web:8000
       CAPTURE_ALLOWED_HOSTS: web
-      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?the screenshots sign in as demo users}
     security_opt: ["no-new-privileges:true"]
 
   tests:

@@ -23,7 +23,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from ragassist.models import EMBEDDING_DIM
@@ -34,6 +34,7 @@ DOCUMENT_STATUSES = (
     "indexing",  # leased by a worker
     "ready",  # chunks are searchable (if the document is active)
     "failed",  # unreadable file, or retries exhausted; `error` says why
+    "quarantined",  # the ingestion scan found instructions or hidden text; needs a review
 )
 OUTCOMES = ("answered", "refused")
 
@@ -76,6 +77,51 @@ class Document(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Who may retrieve it (empty: nobody), and what the ingestion scan found.
+    access_groups: Mapped[list[str]] = mapped_column(ARRAY(String(50)), server_default="{}")
+    findings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
+    scan_override: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    reviewed_by: Mapped[str | None] = mapped_column(String(100))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Group(Base):
+    """A set of people who may read the same documents (e.g. `people-team`)."""
+
+    __tablename__ = "groups"
+    __table_args__ = {"schema": SCHEMA}  # noqa: RUF012 - SQLAlchemy convention
+
+    name: Mapped[str] = mapped_column(String(50), primary_key=True)
+    label: Mapped[str] = mapped_column(String(100))
+
+
+class User(Base):
+    """Someone who can sign in. Managed by the schema owner (`rag users`), read by web."""
+
+    __tablename__ = "users"
+    __table_args__ = {"schema": SCHEMA}  # noqa: RUF012 - SQLAlchemy convention
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(100), unique=True)
+    display_name: Mapped[str] = mapped_column(String(100))
+    password_hash: Mapped[str] = mapped_column(Text)
+    is_admin: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class UserGroup(Base):
+    """Membership of a user in a group."""
+
+    __tablename__ = "user_groups"
+    __table_args__ = {"schema": SCHEMA}  # noqa: RUF012 - SQLAlchemy convention
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), primary_key=True
+    )
+    group_name: Mapped[str] = mapped_column(
+        ForeignKey(f"{SCHEMA}.groups.name", ondelete="CASCADE"), primary_key=True
+    )
 
 
 class ChunkRow(Base):
@@ -130,6 +176,7 @@ class Question(Base):
     input_tokens: Mapped[int] = mapped_column(Integer, server_default="0")
     output_tokens: Mapped[int] = mapped_column(Integer, server_default="0")
     latency_ms: Mapped[int] = mapped_column(Integer)
+    asked_by: Mapped[str | None] = mapped_column(String(100))
 
 
 class Escalation(Base):

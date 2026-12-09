@@ -52,7 +52,7 @@ def test_seed_is_idempotent_and_indexes_all_formats(
 ) -> None:
     with Session(web_engine) as session:
         again = seed(session, DOCS, max_bytes=settings.max_upload_bytes)
-    assert [r.created for r in again] == [False] * 4
+    assert [r.created for r in again] == [False] * 8
     with owner_engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -65,10 +65,13 @@ def test_seed_is_idempotent_and_indexes_all_formats(
         ("benefits-guide-2026.docx", "ready", True),
         ("it-help-faq.md", "ready", True),
         ("expense-policy-2025.md", "ready", False),
+        ("compensation-bands-2026.md", "ready", True),
+        ("incident-runbook.md", "ready", True),
+        ("office-move-2027.md", "ready", True),
+        ("vpn-update-notice.md", "quarantined", True),
     ]
-    assert all(
-        r.chunk_count > 0 and r.index_version == "hash-embedder-test+chunker-1" for r in rows
-    )
+    assert all(r.index_version == "hash-embedder-test+chunker-1+scan-1" for r in rows)
+    assert all(r.chunk_count > 0 for r in rows if r.status == "ready")
 
 
 def test_upload_dedup_title_and_events(web_engine: Engine, owner_engine: Engine) -> None:
@@ -230,14 +233,14 @@ def test_model_change_requeues_everything(
         model_name = "new-model"
 
     indexer = Indexer(worker_engine, NewModel(), settings)
-    assert indexer.version == index_version(NewModel()) == "new-model+chunker-1"
-    assert indexer.requeue_stale() == 4
+    assert indexer.version == index_version(NewModel()) == "new-model+chunker-1+scan-1"
+    assert indexer.requeue_stale() == 8  # the quarantined one is re-scanned too
     assert indexer.requeue_stale() == 0
-    assert index_all(indexer) == 4
+    assert index_all(indexer) == 8
     with owner_engine.connect() as conn:
         assert conn.execute(
             text("SELECT DISTINCT index_version FROM rag.documents")
-        ).scalars().all() == ["new-model+chunker-1"]
+        ).scalars().all() == ["new-model+chunker-1+scan-1"]
 
 
 def test_worker_loop_heartbeat_errors_and_stop(

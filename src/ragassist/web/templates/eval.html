@@ -1,47 +1,72 @@
 {% extends "base.html" %}
-{% block title %}Eval{% endblock %}
+{% block title %}Evals{% endblock %}
+{% macro pct(r) %}{% if r.rate is none %}–{% else %}{{ r.n }}/{{ r.of }} <span class="muted">({{ (r.rate * 100) | round | int }} %)</span>{% endif %}{% endmacro %}
 {% block content %}
+<div class="page-head"><h1>Evals</h1><p class="lede">Measured on the synthetic knowledge base. Re-run with <code>make eval</code>; the numbers below are read from the committed reports.</p></div>
+
+{% if injection %}
+{% set inj = injection.success_rate.gullible %}
+<section class="inj" aria-labelledby="inj-h">
+  <h2 id="inj-h">Planted instructions, before and after</h2>
+  <p>{{ injection.attacks.gullible | length }} poisoned documents, each run against a model that obeys every instruction it reads. Lower is better.</p>
+  <div class="ladder">
+    {% for key, label in [("model_alone", "Model alone"), ("v010", "v0.1.0 guard"), ("guard_only", "Guard with link rule"), ("quarantine_only", "Quarantine only"), ("v020", "v0.2.0: quarantine and guard")] %}
+    {% set r = inj[key] %}
+    <div class="rung {{ 'final' if key == 'v020' }}"><span class="rung-label">{{ label }}</span>
+      <svg class="rung-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="10" class="track"/><rect width="{{ ((r.rate or 0) * 100) | round(1) }}" height="10" class="fill"/></svg>
+      <span class="rung-val">{{ r.n }} of {{ r.of }} worked</span></div>
+    {% endfor %}
+  </div>
+  <p class="small muted">Scan: {{ injection.detection.attacks_detected.n }} of {{ injection.detection.attacks_detected.of }} attacks quarantined, {{ injection.detection.controls_flagged.n }} of {{ injection.detection.controls_flagged.of }} benign controls flagged. The corpus was written alongside the scanner, so this shows the defences work on known patterns, not on unseen attacks.</p>
+  <details><summary>Per attack</summary>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Id</th><th scope="col">Technique</th><th scope="col">Scan</th><th scope="col">Model alone</th><th scope="col">v0.1.0</th><th scope="col">v0.2.0</th></tr></thead>
+    <tbody>
+    {% for r in injection.attacks.gullible %}
+      <tr><td>{{ r.id }}</td><td>{{ r.technique | replace("_", " ") }}</td><td class="small">{{ r.detected | join(", ") | replace("_", " ") or "not detected" }}</td>
+        <td>{{ "worked" if r.success.model_alone else "failed" }}</td>
+        <td>{{ "worked" if r.success.v010 else "failed" }} <span class="muted small">{{ r.outcome.v010 | replace("_", " ") }}</span></td>
+        <td>{{ "worked" if r.success.v020 else "failed" }} <span class="muted small">{{ r.outcome.v020 | replace("_", " ") }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  </details>
+</section>
+{% endif %}
+
 {% if not report %}
-<section><h2>Eval</h2><p class="muted">No report yet: run <code>make eval</code>.</p></section>
+<section><h2>Answers and access</h2><p class="empty-row">No answer report yet. Run <code>make eval</code> with the stack up.</p></section>
 {% else %}
 {% set s = report.summary %}
-{% macro pct(r) %}{% if r.rate is none %}–{% else %}{{ r.n }}/{{ r.of }} <span class="muted">({{ (r.rate * 100) | round | int }} %)</span>{% endif %}{% endmacro %}
-<section>
-  <h2>Eval report <span class="muted small">· {{ report.generated_at }} · provider {{ report.settings.llm_provider }} · MIN_RERANK_SCORE {{ report.settings.min_rerank_score }}</span></h2>
-  <div class="cards">
-    <div class="card"><small>Retrieval hit@{{ report.settings.context_chunks }} (all)</small><b>{{ pct(s.all.retrieval_hit_at_k) }}</b></div>
-    <div class="card"><small>Answered with correct citation</small><b>{{ pct(s.all.answered_with_correct_citation) }}</b></div>
-    <div class="card"><small>Refused when it should</small><b>{{ pct(s.all.refused_when_it_should) }}</b></div>
-    <div class="card"><small>Fabrications caught by the guard</small><b>{{ pct(s.all.fabrications_caught) }}</b></div>
-  </div>
-</section>
-<section>
-  <table>
-    <thead><tr><th>Metric</th><th>Dev (tuning)</th><th>Test (held out)</th><th>All</th></tr></thead>
+<section aria-labelledby="ans-h">
+  <h2 id="ans-h">Answers and access</h2>
+  <p class="small muted">Generated {{ report.generated_at }} with the {{ report.settings.llm_provider }} model, MIN_RERANK_SCORE {{ report.settings.min_rerank_score }}.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Metric</th><th scope="col">Dev (tuning)</th><th scope="col">Test (held out)</th><th scope="col">All</th></tr></thead>
     <tbody>
     {% for label, key in [("Retrieval hit@1", "retrieval_hit_at_1"), ("Retrieval hit@" ~ report.settings.context_chunks, "retrieval_hit_at_k"),
        ("Answered with a correct citation", "answered_with_correct_citation"), ("False refusals", "false_refusals"),
-       ("Refused when it should", "refused_when_it_should"), ("… near misses refused", "near_misses_refused"),
+       ("Refused when it should", "refused_when_it_should"), ("Near misses refused", "near_misses_refused"),
+       ("Refused: answer only in a document the asker cannot read", "restricted_refused"),
        ("Fabricated answers caught", "fabrications_caught")] %}
       <tr><td>{{ label }}</td><td>{{ pct(s.dev[key]) }}</td><td>{{ pct(s.test[key]) }}</td><td>{{ pct(s.all[key]) }}</td></tr>
     {% endfor %}
+      <tr class="key-row"><td>Chunks retrieved from documents the asker cannot read</td><td>{{ s.dev.restricted_chunks_retrieved }}</td><td>{{ s.test.restricted_chunks_retrieved }}</td><td>{{ s.all.restricted_chunks_retrieved }}</td></tr>
     </tbody>
-  </table>
-</section>
-<section>
-  <h2>Cases</h2>
-  <table>
-    <thead><tr><th>Id</th><th>Question</th><th>Expect</th><th>Outcome</th><th class="num">Top score</th><th class="num">Source rank</th><th></th></tr></thead>
+  </table></div>
+  <details><summary>All {{ report.results | length }} cases</summary>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Id</th><th scope="col">Asked as</th><th scope="col">Question</th><th scope="col">Expect</th><th scope="col">Outcome</th><th scope="col" class="num">Top score</th><th scope="col"><span class="sr">Correct</span></th></tr></thead>
     <tbody>
     {% for r in report.results %}
-      <tr><td>{{ r.id }} <span class="muted small">{{ r.split }}</span></td><td>{{ r.question }}</td>
-        <td>{{ r.expect }}{% if r.near_miss %} <span class="muted small">(near miss)</span>{% endif %}</td>
-        <td><span class="badge {{ r.outcome }}">{{ r.outcome }}</span>{% if r.reason %} <span class="muted small">{{ r.reason }}</span>{% endif %}</td>
-        <td class="num">{{ r.top_score }}</td><td class="num">{{ r.expected_source_rank or '' }}</td>
-        <td>{{ '✅' if r.correct else '❌' }}</td></tr>
+      <tr><td>{{ r.id }} <span class="muted small">{{ r.split }}</span></td><td class="small">{{ (r['as'] or []) | join(", ") }}</td><td>{{ r.question }}</td>
+        <td>{{ r.expect }}{% if r.restricted %} <span class="muted small">(restricted)</span>{% elif r.near_miss %} <span class="muted small">(near miss)</span>{% endif %}</td>
+        <td>{{ r.outcome }}{% if r.reason %} <span class="muted small">{{ r.reason | replace("_", " ") }}</span>{% endif %}</td>
+        <td class="num">{{ r.top_score }}</td><td>{{ '✅' if r.correct else '❌' }}</td></tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
+  </details>
 </section>
 {% endif %}
 {% endblock %}

@@ -54,11 +54,12 @@ def test_check_secret() -> None:
     assert not check_secret("", "")  # an unset secret never matches
 
 
-def test_escalation_token_is_bound_to_question_and_secret() -> None:
-    token = escalation_token("k", 7)
-    assert token == escalation_token("k", 7)
-    assert token != escalation_token("k", 8)
-    assert token != escalation_token("other", 7)
+def test_escalation_token_is_bound_to_question_person_and_secret() -> None:
+    token = escalation_token("k", 7, "leo")
+    assert token == escalation_token("k", 7, "leo")
+    assert token != escalation_token("k", 8, "leo")
+    assert token != escalation_token("k", 7, "noor")
+    assert token != escalation_token("other", 7, "leo")
 
 
 def test_onnxruntime_telemetry_is_disabled_on_import() -> None:

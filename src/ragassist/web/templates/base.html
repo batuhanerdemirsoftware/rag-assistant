@@ -3,35 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Ask the handbook{% endblock %} · RAG Assistant</title>
+<title>{% block title %}Ask the knowledge desk{% endblock %} – Larkspur Knowledge Desk</title>
+<link rel="preload" href="/static/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/literata-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-<header>
-  <h1>RAG Assistant</h1>
-  <span class="sub">v{{ version }} · {{ company }}</span>
-  <nav>
-    <a href="/" class="{{ 'on' if nav == 'chat' }}">Chat</a>
-    {% if user %}
-    <a href="/admin" class="{{ 'on' if nav == 'documents' }}">Documents</a>
-    <a href="/admin/questions" class="{{ 'on' if nav == 'questions' }}">Questions</a>
-    <a href="/admin/escalations" class="{{ 'on' if nav == 'escalations' }}">Escalations</a>
-    <a href="/admin/eval" class="{{ 'on' if nav == 'eval' }}">Eval</a>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="mark" href="/">
+    <svg viewBox="0 0 28 28" aria-hidden="true" width="28" height="28"><path d="M5 4h13l5 5v15H5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 4h6v6H5z" fill="var(--hi)"/><path d="M9 15h10M9 19h7" stroke="currentColor" stroke-width="2"/></svg>
+    <span>Larkspur Knowledge Desk <small>{{ company | replace("Larkspur Robotics ", "") }}</small></span>
+  </a>
+  {% if me %}
+  <nav aria-label="Main">
+    <a href="/" {% if nav == 'chat' %}aria-current="page"{% endif %}>Ask</a>
+    {% if me.is_admin %}
+    <a href="/admin" {% if nav == 'documents' %}aria-current="page"{% endif %}>Documents</a>
+    <a href="/admin/questions" {% if nav == 'questions' %}aria-current="page"{% endif %}>Questions</a>
+    <a href="/admin/escalations" {% if nav == 'escalations' %}aria-current="page"{% endif %}>Escalations</a>
+    <a href="/admin/eval" {% if nav == 'eval' %}aria-current="page"{% endif %}>Evals</a>
     {% endif %}
   </nav>
-  {% if user %}
   <form method="post" action="/logout" class="who">
-    <span>Signed in as <b>{{ user }}</b></span>
+    <span class="who-name">{{ me.display_name }}</span>
+    <span class="tabs" aria-label="Your groups">{% for g in me.groups %}<span class="tab g-{{ g }}">{{ group_labels.get(g, g) }}</span>{% endfor %}</span>
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button type="submit">Sign out</button>
+    <button type="submit" class="link">Sign out</button>
   </form>
-  {% else %}
-  <a class="who" href="/login">Admin sign-in</a>
   {% endif %}
 </header>
-<main>
-  {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+<main id="main">
+  {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
   {% block content %}{% endblock %}
 </main>
+<footer class="foot">v{{ version }}. Fictional company, synthetic documents. Answers cite only documents your groups can read.</footer>
 </body>
 </html>

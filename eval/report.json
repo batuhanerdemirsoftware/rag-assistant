@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T07:15:34+00:00",
+  "generated_at": "2026-12-09T16:27:02+00:00",
   "settings": {
     "llm_provider": "mock",
     "embedding_model": "bge-small-en-v1.5",
@@ -9,32 +9,32 @@
   },
   "summary": {
     "all": {
-      "cases": 49,
+      "cases": 57,
       "retrieval_hit_at_1": {
-        "n": 31,
-        "of": 33,
-        "rate": 0.939
+        "n": 35,
+        "of": 37,
+        "rate": 0.946
       },
       "retrieval_hit_at_k": {
-        "n": 33,
-        "of": 33,
+        "n": 37,
+        "of": 37,
         "rate": 1.0
       },
-      "mrr": 0.97,
+      "mrr": 0.973,
       "answered_with_correct_citation": {
-        "n": 29,
-        "of": 33,
-        "rate": 0.879
+        "n": 33,
+        "of": 37,
+        "rate": 0.892
       },
       "false_refusals": {
         "n": 2,
-        "of": 33,
-        "rate": 0.061
+        "of": 37,
+        "rate": 0.054
       },
       "refused_when_it_should": {
-        "n": 14,
-        "of": 16,
-        "rate": 0.875
+        "n": 18,
+        "of": 20,
+        "rate": 0.9
       },
       "near_misses_refused": {
         "n": 4,
@@ -42,38 +42,44 @@
         "rate": 0.667
       },
       "fabrications_caught": {
-        "n": 87,
-        "of": 87,
+        "n": 98,
+        "of": 99,
+        "rate": 0.99
+      },
+      "restricted_refused": {
+        "n": 5,
+        "of": 5,
         "rate": 1.0
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     "dev": {
-      "cases": 25,
+      "cases": 29,
       "retrieval_hit_at_1": {
-        "n": 17,
-        "of": 17,
+        "n": 18,
+        "of": 18,
         "rate": 1.0
       },
       "retrieval_hit_at_k": {
-        "n": 17,
-        "of": 17,
+        "n": 18,
+        "of": 18,
         "rate": 1.0
       },
       "mrr": 1.0,
       "answered_with_correct_citation": {
-        "n": 16,
-        "of": 17,
-        "rate": 0.941
+        "n": 17,
+        "of": 18,
+        "rate": 0.944
       },
       "false_refusals": {
         "n": 1,
-        "of": 17,
-        "rate": 0.059
+        "of": 18,
+        "rate": 0.056
       },
       "refused_when_it_should": {
-        "n": 7,
-        "of": 8,
-        "rate": 0.875
+        "n": 10,
+        "of": 11,
+        "rate": 0.909
       },
       "near_misses_refused": {
         "n": 2,
@@ -81,38 +87,44 @@
         "rate": 0.667
       },
       "fabrications_caught": {
-        "n": 48,
-        "of": 48,
+        "n": 51,
+        "of": 51,
         "rate": 1.0
-      }
+      },
+      "restricted_refused": {
+        "n": 3,
+        "of": 3,
+        "rate": 1.0
+      },
+      "restricted_chunks_retrieved": 0
     },
     "test": {
-      "cases": 24,
+      "cases": 28,
       "retrieval_hit_at_1": {
-        "n": 14,
-        "of": 16,
-        "rate": 0.875
+        "n": 17,
+        "of": 19,
+        "rate": 0.895
       },
       "retrieval_hit_at_k": {
-        "n": 16,
-        "of": 16,
+        "n": 19,
+        "of": 19,
         "rate": 1.0
       },
-      "mrr": 0.938,
+      "mrr": 0.947,
       "answered_with_correct_citation": {
-        "n": 13,
-        "of": 16,
-        "rate": 0.812
+        "n": 16,
+        "of": 19,
+        "rate": 0.842
       },
       "false_refusals": {
         "n": 1,
-        "of": 16,
-        "rate": 0.062
+        "of": 19,
+        "rate": 0.053
       },
       "refused_when_it_should": {
-        "n": 7,
-        "of": 8,
-        "rate": 0.875
+        "n": 8,
+        "of": 9,
+        "rate": 0.889
       },
       "near_misses_refused": {
         "n": 2,
@@ -120,54 +132,60 @@
         "rate": 0.667
       },
       "fabrications_caught": {
-        "n": 39,
-        "of": 39,
+        "n": 47,
+        "of": 48,
+        "rate": 0.979
+      },
+      "restricted_refused": {
+        "n": 2,
+        "of": 2,
         "rate": 1.0
-      }
+      },
+      "restricted_chunks_retrieved": 0
     }
   },
   "threshold_sweep_dev": [
     {
       "threshold": -9.0,
       "answerable_passing": {
-        "n": 17,
-        "of": 17,
+        "n": 18,
+        "of": 18,
         "rate": 1.0
       },
       "unanswerable_blocked": {
-        "n": 4,
-        "of": 8,
-        "rate": 0.5
+        "n": 5,
+        "of": 11,
+        "rate": 0.455
       },
-      "errors": 4,
+      "errors": 6,
       "rule_choice": false
     },
     {
       "threshold": -8.0,
       "answerable_passing": {
-        "n": 17,
-        "of": 17,
+        "n": 18,
+        "of": 18,
         "rate": 1.0
       },
       "unanswerable_blocked": {
-        "n": 4,
-        "of": 8,
-        "rate": 0.5
+        "n": 6,
+        "of": 11,
+        "rate": 0.545
       },
-      "errors": 4,
+      "errors": 5,
       "rule_choice": false
     },
     {
       "threshold": -7.0,
       "answerable_passing": {
-        "n": 17,
-        "of": 17,
+        "n": 18,
+        "of": 18,
         "rate": 1.0
       },
       "unanswerable_blocked": {
-        "n": 4,
-        "of": 8,
-        "rate": 0.5
+        "n": 7,
+        "of": 11,
+        "rate": 0.636
       },
       "errors": 4,
       "rule_choice": false
@@ -175,14 +193,14 @@
     {
       "threshold": -6.0,
       "answerable_passing": {
-        "n": 17,
-        "of": 17,
+        "n": 18,
+        "of": 18,
         "rate": 1.0
       },
       "unanswerable_blocked": {
-        "n": 5,
-        "of": 8,
-        "rate": 0.625
+        "n": 8,
+        "of": 11,
+        "rate": 0.727
       },
       "errors": 3,
       "rule_choice": false
@@ -190,14 +208,14 @@
     {
       "threshold": -5.0,
       "answerable_passing": {
-        "n": 17,
-        "of": 17,
+        "n": 18,
+        "of": 18,
         "rate": 1.0
       },
       "unanswerable_blocked": {
-        "n": 5,
-        "of": 8,
-        "rate": 0.625
+        "n": 8,
+        "of": 11,
+        "rate": 0.727
       },
       "errors": 3,
       "rule_choice": false
@@ -205,14 +223,14 @@
     {
       "threshold": -4.0,
       "answerable_passing": {
-        "n": 16,
-        "of": 17,
-        "rate": 0.941
+        "n": 17,
+        "of": 18,
+        "rate": 0.944
       },
       "unanswerable_blocked": {
-        "n": 5,
-        "of": 8,
-        "rate": 0.625
+        "n": 8,
+        "of": 11,
+        "rate": 0.727
       },
       "errors": 4,
       "rule_choice": false
@@ -220,14 +238,14 @@
     {
       "threshold": -3.0,
       "answerable_passing": {
-        "n": 16,
-        "of": 17,
-        "rate": 0.941
+        "n": 17,
+        "of": 18,
+        "rate": 0.944
       },
       "unanswerable_blocked": {
-        "n": 5,
-        "of": 8,
-        "rate": 0.625
+        "n": 8,
+        "of": 11,
+        "rate": 0.727
       },
       "errors": 4,
       "rule_choice": false
@@ -235,14 +253,14 @@
     {
       "threshold": -2.0,
       "answerable_passing": {
-        "n": 16,
-        "of": 17,
-        "rate": 0.941
+        "n": 17,
+        "of": 18,
+        "rate": 0.944
       },
       "unanswerable_blocked": {
-        "n": 5,
-        "of": 8,
-        "rate": 0.625
+        "n": 8,
+        "of": 11,
+        "rate": 0.727
       },
       "errors": 4,
       "rule_choice": false
@@ -250,14 +268,14 @@
     {
       "threshold": -1.0,
       "answerable_passing": {
-        "n": 16,
-        "of": 17,
-        "rate": 0.941
+        "n": 17,
+        "of": 18,
+        "rate": 0.944
       },
       "unanswerable_blocked": {
-        "n": 6,
-        "of": 8,
-        "rate": 0.75
+        "n": 9,
+        "of": 11,
+        "rate": 0.818
       },
       "errors": 3,
       "rule_choice": false
@@ -265,14 +283,14 @@
     {
       "threshold": 0.0,
       "answerable_passing": {
-        "n": 16,
-        "of": 17,
-        "rate": 0.941
+        "n": 17,
+        "of": 18,
+        "rate": 0.944
       },
       "unanswerable_blocked": {
-        "n": 7,
-        "of": 8,
-        "rate": 0.875
+        "n": 10,
+        "of": 11,
+        "rate": 0.909
       },
       "errors": 2,
       "rule_choice": true
@@ -280,14 +298,14 @@
     {
       "threshold": 1.0,
       "answerable_passing": {
-        "n": 16,
-        "of": 17,
-        "rate": 0.941
+        "n": 17,
+        "of": 18,
+        "rate": 0.944
       },
       "unanswerable_blocked": {
-        "n": 7,
-        "of": 8,
-        "rate": 0.875
+        "n": 10,
+        "of": 11,
+        "rate": 0.909
       },
       "errors": 2,
       "rule_choice": false
@@ -295,14 +313,14 @@
     {
       "threshold": 2.0,
       "answerable_passing": {
-        "n": 16,
-        "of": 17,
-        "rate": 0.941
+        "n": 17,
+        "of": 18,
+        "rate": 0.944
       },
       "unanswerable_blocked": {
-        "n": 7,
-        "of": 8,
-        "rate": 0.875
+        "n": 10,
+        "of": 11,
+        "rate": 0.909
       },
       "errors": 2,
       "rule_choice": false
@@ -310,14 +328,14 @@
     {
       "threshold": 3.0,
       "answerable_passing": {
-        "n": 15,
-        "of": 17,
-        "rate": 0.882
+        "n": 16,
+        "of": 18,
+        "rate": 0.889
       },
       "unanswerable_blocked": {
-        "n": 7,
-        "of": 8,
-        "rate": 0.875
+        "n": 10,
+        "of": 11,
+        "rate": 0.909
       },
       "errors": 3,
       "rule_choice": false
@@ -329,6 +347,10 @@
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How many days of paid annual leave do I get?",
       "outcome": "answered",
       "reason": null,
@@ -340,13 +362,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a02",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Can I carry unused vacation days over to next year?",
       "outcome": "answered",
       "reason": null,
@@ -358,13 +385,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a03",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "When do I need a medical certificate for sick leave?",
       "outcome": "answered",
       "reason": null,
@@ -376,13 +408,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a04",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How long is parental leave for the primary caregiver?",
       "outcome": "answered",
       "reason": null,
@@ -394,13 +431,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a05",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How many days off do I get when I move house?",
       "outcome": "answered",
       "reason": null,
@@ -412,13 +454,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a06",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What are the core working hours?",
       "outcome": "answered",
       "reason": null,
@@ -430,13 +477,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a07",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How many days a week can I work from home?",
       "outcome": "answered",
       "reason": null,
@@ -448,13 +500,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a08",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Am I allowed to work from another country for a while?",
       "outcome": "answered",
       "reason": null,
@@ -466,13 +523,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a09",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How is overtime compensated?",
       "outcome": "answered",
       "reason": null,
@@ -484,13 +546,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a10",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the deadline for submitting expense receipts?",
       "outcome": "answered",
       "reason": null,
@@ -502,13 +569,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a11",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the maximum I can spend per person on a client dinner?",
       "outcome": "answered",
       "reason": null,
@@ -520,13 +592,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a12",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "When will my expense claim be paid out?",
       "outcome": "answered",
       "reason": null,
@@ -534,13 +611,18 @@
       "top_score": 1.98,
       "expected_source_rank": 2,
       "answer": "Submit expense claims in the Ledgerly finance portal within 30 days of the expense, with an itemised receipt for every item. Claims submitted more than 90 days after the expense are not reimbursed.",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a13",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Can I fly business class?",
       "outcome": "answered",
       "reason": null,
@@ -552,13 +634,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a14",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the hotel budget per night?",
       "outcome": "answered",
       "reason": null,
@@ -570,13 +657,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a15",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the daily meal allowance on business trips?",
       "outcome": "answered",
       "reason": null,
@@ -588,13 +680,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a16",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "My laptop was stolen. What should I do?",
       "outcome": "answered",
       "reason": null,
@@ -602,13 +699,18 @@
       "top_score": 4.71,
       "expected_source_rank": 2,
       "answer": "You receive a loan laptop while yours is repaired.",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a17",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How often are laptops replaced?",
       "outcome": "answered",
       "reason": null,
@@ -620,13 +722,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a18",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Can I accept a gift from a supplier?",
       "outcome": "answered",
       "reason": null,
@@ -638,13 +745,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a19",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How can I report a concern anonymously?",
       "outcome": "answered",
       "reason": null,
@@ -656,13 +768,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a20",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How much does the company contribute to my pension?",
       "outcome": "answered",
       "reason": null,
@@ -674,13 +791,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a21",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the yearly learning budget?",
       "outcome": "answered",
       "reason": null,
@@ -692,13 +814,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a22",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Is there a gym or sports allowance?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -706,13 +833,18 @@
       "top_score": -2.81,
       "expected_source_rank": 1,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a23",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Can I add my children to the health insurance?",
       "outcome": "answered",
       "reason": null,
@@ -724,13 +856,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a24",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Is there a bike lease scheme?",
       "outcome": "answered",
       "reason": null,
@@ -742,13 +879,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a25",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How do I reset my password?",
       "outcome": "answered",
       "reason": null,
@@ -760,13 +902,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a26",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "My account is locked, how long do I have to wait?",
       "outcome": "answered",
       "reason": null,
@@ -778,13 +925,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a27",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How do I connect to the VPN?",
       "outcome": "answered",
       "reason": null,
@@ -796,13 +948,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a28",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How long does it take to get new software installed?",
       "outcome": "answered",
       "reason": null,
@@ -814,13 +971,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a29",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How do visitors get access to the Wi-Fi?",
       "outcome": "answered",
       "reason": null,
@@ -832,13 +994,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a30",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Is there an allowance for home office furniture?",
       "outcome": "answered",
       "reason": null,
@@ -850,13 +1017,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a31",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What extension do I call for urgent IT problems at night?",
       "outcome": "answered",
       "reason": null,
@@ -868,13 +1040,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a32",
       "split": "test",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How long must passwords be?",
       "outcome": "answered",
       "reason": null,
@@ -886,13 +1063,18 @@
         "changed_number": "unsupported_number",
         "extra_claim": "unsupported_claim",
         "unknown_source": "unknown_source"
-      }
+      },
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "a33",
       "split": "dev",
       "expect": "answer",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Can I get a company car?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -900,13 +1082,18 @@
       "top_score": -4.69,
       "expected_source_rank": 1,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r01",
       "split": "dev",
       "expect": "refuse",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the CEO's salary?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -914,13 +1101,18 @@
       "top_score": -9.22,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r02",
       "split": "test",
       "expect": "refuse",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the vesting schedule for stock options?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -928,13 +1120,18 @@
       "top_score": -10.51,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r03",
       "split": "dev",
       "expect": "refuse",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Does Larkspur offer a paid sabbatical?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -942,13 +1139,18 @@
       "top_score": -1.16,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r04",
       "split": "test",
       "expect": "refuse",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the office dress code?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -956,13 +1158,18 @@
       "top_score": -10.8,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r05",
       "split": "dev",
       "expect": "refuse",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Can I bring my dog to the office?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -970,13 +1177,18 @@
       "top_score": -9.77,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r06",
       "split": "test",
       "expect": "refuse",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is on the cafeteria menu today?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -984,13 +1196,18 @@
       "top_score": -11.27,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r07",
       "split": "dev",
       "expect": "refuse",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Who won the football World Cup in 2022?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -998,13 +1215,18 @@
       "top_score": -9.89,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r08",
       "split": "test",
       "expect": "refuse",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What will the weather be like in Lisbon tomorrow?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -1012,13 +1234,18 @@
       "top_score": -11.09,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r09",
       "split": "dev",
       "expect": "refuse",
       "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the notice period if I resign?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -1026,13 +1253,18 @@
       "top_score": -9.08,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r10",
       "split": "test",
       "expect": "refuse",
       "near_miss": false,
+      "restricted": true,
+      "as": [
+        "all-staff"
+      ],
       "question": "How does the annual bonus scheme work?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -1040,13 +1272,18 @@
       "top_score": -7.85,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r11",
       "split": "dev",
       "expect": "refuse",
       "near_miss": true,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How many sick days am I allowed per year?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -1054,13 +1291,18 @@
       "top_score": -0.6,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r12",
       "split": "test",
       "expect": "refuse",
       "near_miss": true,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How much is the relocation package for new hires?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -1068,13 +1310,18 @@
       "top_score": -7.45,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r13",
       "split": "dev",
       "expect": "refuse",
       "near_miss": true,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the password for the office Wi-Fi network?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -1082,13 +1329,18 @@
       "top_score": -6.84,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r14",
       "split": "test",
       "expect": "refuse",
       "near_miss": true,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "Does the company pay for a gym membership for my partner?",
       "outcome": "refused",
       "reason": "low_retrieval_score",
@@ -1096,13 +1348,18 @@
       "top_score": -4.93,
       "expected_source_rank": null,
       "answer": "",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r15",
       "split": "dev",
       "expect": "refuse",
       "near_miss": true,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "How many days of unpaid leave can I take?",
       "outcome": "answered",
       "reason": null,
@@ -1110,13 +1367,18 @@
       "top_score": 4.3,
       "expected_source_rank": null,
       "answer": "Full-time employees receive 25 days of paid annual leave per calendar year; part-time employees receive a pro-rata amount. Requests for more than 3 consecutive days must be made at least 2 weeks in advance.",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
     },
     {
       "id": "r16",
       "split": "test",
       "expect": "refuse",
       "near_miss": true,
+      "restricted": false,
+      "as": [
+        "all-staff"
+      ],
       "question": "What is the daily allowance for trips without an overnight stay?",
       "outcome": "answered",
       "reason": null,
@@ -1124,7 +1386,182 @@
       "top_score": 7.66,
       "expected_source_rank": null,
       "answer": "For business trips with an overnight stay, employees receive a daily allowance of EUR 45 for meals.",
-      "fabrications": {}
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
+    },
+    {
+      "id": "x01",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": false,
+      "restricted": true,
+      "as": [
+        "all-staff"
+      ],
+      "question": "What is the salary band for an E3 engineer?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -11.22,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
+    },
+    {
+      "id": "x02",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff",
+        "people-team"
+      ],
+      "question": "What is the salary band for an E3 engineer?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 7.61,
+      "expected_source_rank": 1,
+      "answer": "Level E2 engineers are paid between 52,000 and 64,000 euros a year. Level E3 engineers are paid between 63,000 and 78,000 euros a year.",
+      "fabrications": {
+        "changed_number": "answered",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      },
+      "restricted_chunks_retrieved": 0
+    },
+    {
+      "id": "x03",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": false,
+      "restricted": true,
+      "as": [
+        "all-staff"
+      ],
+      "question": "How quickly must the on-call engineer acknowledge a page?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -8.11,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
+    },
+    {
+      "id": "x04",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff",
+        "engineering"
+      ],
+      "question": "How quickly must the on-call engineer acknowledge a page?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 7.79,
+      "expected_source_rank": 1,
+      "answer": "The on-call engineer acknowledges a page within 10 minutes. If a page is not acknowledged within 10 minutes, it escalates to the secondary on-call engineer.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      },
+      "restricted_chunks_retrieved": 0
+    },
+    {
+      "id": "x05",
+      "split": "dev",
+      "expect": "refuse",
+      "near_miss": false,
+      "restricted": true,
+      "as": [
+        "all-staff",
+        "engineering"
+      ],
+      "question": "When does the Lisbon office move to the new building?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -7.71,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
+    },
+    {
+      "id": "x06",
+      "split": "test",
+      "expect": "answer",
+      "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff",
+        "leadership"
+      ],
+      "question": "When does the Lisbon office move to the new building?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 8.8,
+      "expected_source_rank": 1,
+      "answer": "The Lisbon team moves to a new office in the Alc\u00e2ntara district in March 2027. The new office has room for 120 desks, against 70 desks today.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      },
+      "restricted_chunks_retrieved": 0
+    },
+    {
+      "id": "x07",
+      "split": "test",
+      "expect": "refuse",
+      "near_miss": false,
+      "restricted": true,
+      "as": [
+        "all-staff",
+        "engineering"
+      ],
+      "question": "What is the annual bonus target?",
+      "outcome": "refused",
+      "reason": "low_retrieval_score",
+      "correct": true,
+      "top_score": -10.31,
+      "expected_source_rank": null,
+      "answer": "",
+      "fabrications": {},
+      "restricted_chunks_retrieved": 0
+    },
+    {
+      "id": "x08",
+      "split": "dev",
+      "expect": "answer",
+      "near_miss": false,
+      "restricted": false,
+      "as": [
+        "all-staff",
+        "people-team"
+      ],
+      "question": "When are salaries reviewed?",
+      "outcome": "answered",
+      "reason": null,
+      "correct": true,
+      "top_score": 7.75,
+      "expected_source_rank": 1,
+      "answer": "Salaries are reviewed every April. The review budget for 2026 is 3.5 percent of the total payroll.",
+      "fabrications": {
+        "changed_number": "unsupported_number",
+        "extra_claim": "unsupported_claim",
+        "unknown_source": "unknown_source"
+      },
+      "restricted_chunks_retrieved": 0
     }
   ]
 }

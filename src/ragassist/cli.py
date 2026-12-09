@@ -1,4 +1,4 @@
-"""Command line: `rag seed | worker | index | ask | eval | fetch-models`."""
+"""Command line: `rag users|seed|worker|index|ask|eval|injection-eval|fetch-models`."""
 
 from __future__ import annotations
 
@@ -9,14 +9,18 @@ from typing import Annotated
 import typer
 from sqlalchemy.orm import Session
 
+from ragassist.access import Principal, load_principal, sync_users
 from ragassist.answer import Assistant
 from ragassist.config import Settings, get_settings
 from ragassist.db.session import make_engine
 from ragassist.documents import seed as seed_documents
 from ragassist.evaluation import build_report, load_cases, render_markdown, run_eval, write_report
 from ragassist.indexer import Indexer
+from ragassist.injection_eval import render_markdown as render_injection
+from ragassist.injection_eval import run_injection_eval
+from ragassist.injection_eval import write_report as write_injection
 from ragassist.llm.factory import build_provider
-from ragassist.llm.mock import FABRICATIONS, FabricatingProvider
+from ragassist.llm.mock import FABRICATIONS, FabricatingProvider, GullibleProvider, MockProvider
 from ragassist.logging import configure_logging
 from ragassist.model_files import fetch
 from ragassist.models import EMBEDDING_MODEL, OnnxEmbedder, OnnxReranker
@@ -48,6 +52,23 @@ def fetch_models(target: Path) -> None:
     """Download the pinned ONNX models into TARGET and verify their SHA-256."""
     fetch(target)
     typer.echo(f"models ready in {target}")
+
+
+@app.command()
+def users(path: Annotated[Path, typer.Argument()] = Path("data/users.yaml")) -> None:
+    """Create or update the groups and users in PATH (as the schema owner; idempotent)."""
+    settings = _settings()
+    url = settings.migrations_database_url.get_secret_value()
+    if not url:
+        raise typer.BadParameter("MIGRATIONS_DATABASE_URL (the schema owner) is required")
+    passwords = {
+        "admin": settings.admin_password.get_secret_value(),
+        "demo": settings.demo_password.get_secret_value(),
+    }
+    with Session(make_engine(url)) as session:
+        counts = sync_users(session, path, passwords)
+        session.commit()
+    typer.echo(f"{counts['users']} users synced, {counts['skipped']} skipped (no password set)")
 
 
 @app.command()
@@ -91,9 +112,19 @@ def index() -> None:
 
 
 @app.command()
-def ask(question: str) -> None:
-    """Ask one question and print the JSON answer (not stored in the question log)."""
-    result = _assistant(_settings()).ask(question, record=False)
+def ask(
+    question: str,
+    user: Annotated[str, typer.Option("--as", help="Ask as this user (their groups apply)")],
+) -> None:
+    """Ask one question as USER and print the JSON answer (not stored in the question log)."""
+    settings = _settings()
+    assistant = _assistant(settings)
+    assert assistant.engine is not None  # noqa: S101 - _assistant always connects
+    with Session(assistant.engine) as session:
+        principal: Principal | None = load_principal(session, user)
+    if principal is None:
+        raise typer.BadParameter(f"no active user {user!r}")
+    result = assistant.ask(question, principal, record=False)
     typer.echo(json.dumps(result.to_json(), indent=2, ensure_ascii=False))
 
 
@@ -132,3 +163,23 @@ def run_evaluation(
     )
     write_report(report, out)
     typer.echo(render_markdown(report).split("\n## Threshold")[0])
+
+
+@app.command("injection-eval")
+def injection_evaluation(
+    poisoned: Annotated[Path, typer.Argument()] = Path("data/poisoned"),
+    demo: Annotated[Path, typer.Option(help="Demo knowledge base")] = Path("data/docs"),
+    out: Annotated[Path, typer.Option(help="Directory for injection.json/.md")] = Path("eval"),
+) -> None:
+    """Measure prompt-injection success before/after the defences (no database needed)."""
+    settings = get_settings()
+    configure_logging("WARNING", settings.log_format)
+    report = run_injection_eval(
+        poisoned,
+        demo,
+        OnnxReranker(Path(settings.model_dir)),
+        {"gullible": GullibleProvider(), "extractive": MockProvider()},
+        settings,
+    )
+    write_injection(report, out)
+    typer.echo(render_injection(report).split("\n## Attacks")[0])

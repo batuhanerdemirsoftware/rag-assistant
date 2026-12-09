@@ -12,7 +12,10 @@ from alembic import op
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 
-from ragassist.db.tables import DOCUMENT_STATUSES, OUTCOMES
+from ragassist.db.tables import OUTCOMES
+
+# Frozen copy: later revisions change the allowed statuses (0002 adds "quarantined").
+DOCUMENT_STATUSES = ("pending", "indexing", "ready", "failed")
 
 revision = "0001"
 down_revision = None

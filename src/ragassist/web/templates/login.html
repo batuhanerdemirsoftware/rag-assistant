@@ -1,14 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Sign in{% endblock %}
+{% block body_class %}login-page{% endblock %}
 {% block content %}
-<section class="narrow">
-  <h2>Admin sign-in</h2>
-  {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  <form method="post" action="/login">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <p><label>Username<br><input type="text" name="username" autocomplete="username" required></label></p>
-    <p><label>Password<br><input type="password" name="password" autocomplete="current-password" required></label></p>
-    <button type="submit">Sign in</button>
-  </form>
-</section>
+<div class="login">
+  <section class="login-card">
+    <h1>Sign in to ask</h1>
+    <p class="lede">Answers come only from the documents your groups can read, with every sentence cited.</p>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="/login" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>User name<input type="text" name="username" autocomplete="username" required autofocus></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+  <aside class="login-demo" aria-labelledby="demo-h">
+    <h2 id="demo-h">Demo people</h2>
+    <p>Same password for all of them: <code>DEMO_PASSWORD</code> in your <code>.env</code>. The admin signs in as <code>admin</code> with <code>ADMIN_PASSWORD</code>.</p>
+    <ul class="people">
+      {% for name, groups in demo %}<li><b>{{ name }}</b><span>{{ groups }}</span></li>{% endfor %}
+    </ul>
+    <p class="small">Ask each of them about salary bands, the on-call rota or the office move, and compare.</p>
+  </aside>
+</div>
 {% endblock %}

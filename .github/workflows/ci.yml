@@ -82,7 +82,13 @@ jobs:
           DATABASE_URL=postgresql+psycopg://rag_web:ci-only-web@localhost:5432/rag uv run rag eval --out /tmp/eval
           diff <(jq '.summary, .threshold_sweep_dev' eval/report.json) \
                <(jq '.summary, .threshold_sweep_dev' /tmp/eval/report.json)
-          jq -e '.summary.all.fabrications_caught.rate == 1' /tmp/eval/report.json
+          # Nobody retrieves a chunk of a document outside their groups, in any case.
+          jq -e '.summary.all.restricted_chunks_retrieved == 0' /tmp/eval/report.json
+      - name: Prompt-injection eval (must reproduce eval/injection.json)
+        run: |
+          uv run rag injection-eval --out /tmp/eval
+          diff <(jq '.success_rate, .detection' eval/injection.json) \
+               <(jq '.success_rate, .detection' /tmp/eval/injection.json)
 
   security:
     name: Secret scan & dependency audit
@@ -110,36 +116,53 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cp .env.example .env
       - run: docker compose up -d --build --wait
-      - name: The worker indexes the demo knowledge base
+      - name: The worker indexes the demo knowledge base and quarantines the planted file
         run: |
           for i in $(seq 1 30); do
             n=$(docker compose exec -T db psql -U postgres -d rag -tAc \
-              "SELECT count(*) FROM rag.documents WHERE status = 'ready'")
-            [ "$n" = "4" ] && break; sleep 2
+              "SELECT count(*) FROM rag.documents WHERE status IN ('ready', 'quarantined')")
+            [ "$n" = "8" ] && break; sleep 2
           done
-          test "$n" = "4"
-      - name: Chat answers with a citation, refuses what it cannot confirm, escalation works
+          test "$n" = "8"
+          docker compose exec -T db psql -U postgres -d rag -tAc \
+            "SELECT filename FROM rag.documents WHERE status = 'quarantined'" | grep -qx vpn-update-notice.md
+      - name: Sign-in, answers per group, refusal and escalation
         run: |
-          curl -fsS localhost:8200/health | jq -e '.active_documents == 3'
-          curl -fsS localhost:8200/api/ask -H 'content-type: application/json' \
-            -d '{"question":"How many days of paid annual leave do I get?"}' \
+          curl -fsS localhost:8200/health | jq -e '.active_documents == 6'
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8200/api/ask \
+            -H 'content-type: application/json' -d '{"question":"q"}')" = "401"
+          # ask USER QUESTION -> JSON answer, signed in with a session cookie and CSRF header
+          ask() {
+            jar=/tmp/jar-$1
+            token=$(curl -fsS -c $jar -b $jar localhost:8200/login | grep -o 'name="csrf" value="[^"]*"' | cut -d'"' -f4)
+            curl -fsS -o /dev/null -c $jar -b $jar localhost:8200/login \
+              --form-string csrf=$token --form-string username=$1 --form-string password=change-me-demo
+            token=$(curl -fsS -c $jar -b $jar localhost:8200/ | grep -o 'data-csrf="[^"]*"' | cut -d'"' -f2)
+            curl -fsS -c $jar -b $jar localhost:8200/api/ask -H 'content-type: application/json' \
+              -H "x-csrf-token: $token" -d "{\"question\":\"$2\"}"
+          }
+          ask leo "How many days of paid annual leave do I get?" \
             | jq -e '.outcome == "answered" and (.citations[0].source | startswith("Employee Handbook 2026"))'
-          curl -fsS localhost:8200/api/ask -H 'content-type: application/json' \
-            -d '{"question":"What is the CEO salary?"}' > /tmp/refused.json
-          jq -e '.outcome == "refused" and .escalation_offered' /tmp/refused.json
+          ask noor "What is the salary band for an E3 engineer?" \
+            | jq -e '.outcome == "answered" and (.citations[0].groups | index("people-team"))'
+          ask leo "What is the salary band for an E3 engineer?" > /tmp/refused.json
+          jq -e '.outcome == "refused" and .citations == [] and .escalation_offered' /tmp/refused.json
+          token=$(curl -fsS -b /tmp/jar-leo localhost:8200/ | grep -o 'data-csrf="[^"]*"' | cut -d'"' -f2)
           jq '{question_id, token: .escalation_token}' /tmp/refused.json \
-            | curl -fsS localhost:8200/api/escalations -H 'content-type: application/json' -d @- \
-            | jq -e '.created'
-      - name: The admin API uploads and indexes a new document
+            | curl -fsS -b /tmp/jar-leo localhost:8200/api/escalations -H 'content-type: application/json' \
+                -H "x-csrf-token: $token" -d @- | jq -e '.created'
+          ask leo "How do I connect to the VPN?" | jq -e '(.message | contains("attacker") | not)'
+      - name: The admin API uploads and indexes a new document for a group
         run: |
           printf '# Parking\n\nVisitors park in bay 7 next to the main entrance.\n' > /tmp/parking.md
           curl -fsS -H 'Authorization: Bearer change-me-api' -F file=@/tmp/parking.md \
-            localhost:8200/api/documents | jq -e '.created'
+            -F groups=all-staff localhost:8200/api/documents | jq -e '.created'
           for i in $(seq 1 30); do
-            curl -fsS localhost:8200/api/ask -H 'content-type: application/json' \
-              -d '{"question":"Where do visitors park?"}' | jq -e '.outcome == "answered"' && break
-            sleep 2
+            n=$(docker compose exec -T db psql -U postgres -d rag -tAc \
+              "SELECT status FROM rag.documents WHERE filename = 'parking.md'")
+            [ "$n" = "ready" ] && break; sleep 2
           done
+          test "$n" = "ready"
       - name: The indexing worker has no route to the internet
         run: |
           ! docker compose exec -T worker python -c \

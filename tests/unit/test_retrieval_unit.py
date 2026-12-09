@@ -17,3 +17,6 @@ def test_candidate_label() -> None:
     c = Candidate(1, 1, "Handbook", "h.pdf", "3.1 Leave", 4, "t", 1.0)
     assert c.label == "Handbook › 3.1 Leave (p. 4)"
     assert Candidate(1, 1, "FAQ", "f.md", "", None, "t", 1.0).label == "FAQ"
+    repeated = Candidate(1, 1, "FAQ", "f.md", "FAQ > Network > VPN", None, "t", 1.0)
+    assert repeated.label == "FAQ › Network > VPN"
+    assert Candidate(1, 1, "FAQ", "f.md", "FAQ", None, "t", 1.0).label == "FAQ"

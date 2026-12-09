@@ -1,4 +1,4 @@
-# RAG Assistant with Citations & Hallucination Guard
+# Secure RAG Assistant: Citations, Access Control & Injection Defense
 
 [![CI](https://github.com/batuhanerdemirsoftware/rag-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/batuhanerdemirsoftware/rag-assistant/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
@@ -7,104 +7,75 @@
 ![coverage gate](https://img.shields.io/badge/coverage%20gate-%E2%89%A580%25-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**A knowledge-base assistant that answers only from your documents, cites every sentence, and says "I can't confirm that" (with a hand-off to a person) when the documents don't support an answer.**
+**A company-documents assistant that answers only from the files the asker's groups may read, cites every sentence, says "I can't confirm that" when the documents don't support an answer, and holds back uploaded documents that carry planted instructions.**
 
-![Demo: a cited answer, the source opened, then a question the documents can't answer is refused and escalated](docs/portfolio/demo.gif)
+![Demo: Noor (People team) gets a cited salary-band answer; Leo (all staff) asks the same and is refused; the admin sees a quarantined upload](docs/portfolio/demo.gif)
 
 ## What it does
 
-An internal help desk assistant for a fictional company's employee handbook, benefits guide and IT FAQ.
+An internal help desk for a fictional company's handbook, benefits guide, IT FAQ and restricted files (salary bands, an engineering runbook, a leadership office-move plan).
 
-- **Ingests PDF, DOCX and Markdown.** Each file is checked before parsing, split into sections that keep their heading and page, chunked, and embedded with a local model (bge-small-en-v1.5 on ONNX Runtime). Chunks are stored in PostgreSQL with pgvector.
-- **Retrieves with hybrid search:** vector similarity (HNSW) plus PostgreSQL full-text search, merged with reciprocal-rank fusion, then reranked by a local cross-encoder (ms-marco-MiniLM-L6-v2).
-- **Answers with citations.** The model must cite a source number on every sentence. The chat shows the citations as clickable chips next to the passage they came from (document, section, page).
-- **Refuses when it can't confirm.** If retrieval confidence is low, or the answer fails the guard, the user gets "I can't confirm that from the documents I have access to." and can hand the question to a person with an optional note.
-- **Document admin** (web UI and bearer-token API):
-  - upload;
-  - re-index (the old chunks stay searchable until the new ones are swapped in);
-  - activate / deactivate (inactive documents are never retrieved).
-- **Admin views:** a question log with outcomes and refusal reasons, an escalation queue, and the eval report.
-- **Eval:** `eval/` holds 49 questions with expected sources, split into a tuning set and a held-out set. The report covers retrieval hit-rate, "refused when it should", and how many deliberately fabricated answers the guard catches.
+- **Document-level access control (new in 0.2.0).** People sign in; each document carries the groups that may read it. The group check is part of every retrieval SQL query, so a document outside the asker's groups is never a candidate: it cannot be ranked, shown to the model, cited or quoted. Row-level security on the chunks table enforces the same rule a second time inside PostgreSQL.
+- **Planted-instruction defense (new in 0.2.0).** Every upload is scanned before indexing for hidden text and instructions aimed at the model (override phrases, fake `SYSTEM:` roles, "note to the AI", dictated answers, prompt extraction, exfiltration links, credential requests). A document with findings is quarantined and never searched until an admin reviews and releases it. The answer guard also refuses links that are not on the company's domain or not in the cited source.
+- **Ingests PDF, DOCX and Markdown.** Each file is checked before parsing, split into sections that keep their heading and page, chunked, and embedded with a local model (bge-small-en-v1.5 on ONNX Runtime) into PostgreSQL with pgvector.
+- **Hybrid retrieval:** vector similarity (HNSW) plus full-text search, merged with reciprocal-rank fusion, then reranked by a local cross-encoder (ms-marco-MiniLM-L6-v2).
+- **Answers with citations.** The model must cite a source on every sentence; the chat shows each cited passage with the groups that may read its document.
+- **Refuses when it can't confirm.** Low retrieval confidence or a failed guard check gives "I can't confirm that from the documents you can read." and a hand-off to a person. A refusal for a restricted file looks exactly like one for a file that does not exist.
+- **Admin:** upload with groups, change a document's groups, review and release quarantined files, re-index, activate / deactivate, question log, escalation queue, and both eval reports. Users and memberships are managed by the schema owner (`rag users`), never by the web app.
+- **Two evals:** 57 questions (answers, refusals, access) on a tuning and a held-out split, and a prompt-injection eval over 16 poisoned documents and 5 benign controls, run before and after each defense.
 - **No paid key needed:** the default model is an offline extractive mock; Gemini's free tier is optional. Embedding and reranking always run locally.
 
-| Cited answer, source highlighted | Refusal and escalation |
+| The same question, two people | Quarantine and access per document |
 |---|---|
-| ![Cited answer](docs/portfolio/01-cited-answer.png) | ![Refusal](docs/portfolio/02-refusal-escalation.png) |
-| **Document admin** | **Eval report** |
-| ![Documents](docs/portfolio/03-document-admin.png) | ![Eval](docs/portfolio/04-eval-report.png) |
+| ![Same question for two people](docs/portfolio/01-same-question-two-people.png) | ![Documents](docs/portfolio/03-quarantine-and-access.png) |
+| **Injection eval, before and after** | **Cited answer with the passage's groups** |
+| ![Eval](docs/portfolio/04-injection-eval.png) | ![Cited answer](docs/portfolio/02-cited-answer.png) |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     subgraph web["web (role rag_web)"]
-        CHAT["chat UI · POST /api/ask"] --> RET
-        RET["hybrid retrieval<br/>pgvector + full-text → RRF"] --> RR["cross-encoder<br/>rerank"]
-        RR --> GATE{"best score ≥<br/>threshold?"}
+        LOGIN["sign-in<br/>groups re-read per request"] --> CHAT["chat · POST /api/ask"]
+        CHAT --> RET["hybrid retrieval<br/>WHERE access_groups && my groups<br/>AND status <> quarantined"]
+        RET --> RR["cross-encoder rerank"] --> GATE{"best score ≥<br/>threshold?"}
         GATE -->|no| REF["I can't confirm that<br/>+ escalate"]
         GATE -->|yes| LLM["LLM drafts JSON<br/>(mock or Gemini)"]
-        LLM --> GUARD{"answer guard<br/>citations · numbers · support"}
+        LLM --> GUARD{"answer guard<br/>citations · numbers ·<br/>support · links"}
         GUARD -->|fail| REF
         GUARD -->|pass| ANS["cited answer"]
-        ADMIN["admin UI / API<br/>upload · re-index · activate"]
+        ADMIN["admin: upload with groups ·<br/>access · release · re-index"]
     end
     subgraph worker["worker (role rag_worker, no internet)"]
-        IDX["validate → parse → chunk → embed<br/>atomic chunk swap"]
+        IDX["validate → parse → scan"] -->|findings| Q["quarantined<br/>no chunks"]
+        IDX -->|clean or released| EMB["chunk → embed →<br/>atomic swap"]
     end
-    DB[("PostgreSQL + pgvector<br/>documents · chunks · questions<br/>escalations · admin_events")]
-    ADMIN -->|"file bytes, status=pending"| DB
-    DB -->|"lease (SKIP LOCKED)"| IDX -->|chunks + vectors| DB
+    DB[("PostgreSQL + pgvector<br/>RLS on chunks by rag.groups")]
+    ADMIN --> DB
+    DB -->|"lease (SKIP LOCKED)"| IDX
+    EMB --> DB
+    Q --> DB
     RET <--> DB
-    ANS --> DB
-    REF --> DB
 ```
 
-More diagrams (indexing life cycle, data model, roles) and the design trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md).
+More diagrams (access model, quarantine life cycle, data model, roles) and the trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.md). The STRIDE threat model is in [THREAT-MODEL.md](THREAT-MODEL.md).
 
 ## Security and reliability decisions
 
-- **The guard is code, not a prompt.** The model is asked for JSON with a citation per sentence, but nothing trusts that. Before an answer is shown:
-  - the output must parse strictly (one to six sentences, no extra fields);
-  - every sentence must cite at least one source, and only sources that were actually shown to the model;
-  - every number in a sentence must appear in the sources it cites;
-  - at least half of a sentence's content words must appear in those sources.
-- **The confidence gate uses the reranker, not embedding similarity.** Cosine similarity hardly separates "answerable" from "on-topic but not answered". The cross-encoder logit does, and the gate is checked before the model is called, so a hopeless question costs no tokens.
-- **The threshold is chosen by a rule, on a tuning split only.** The rule: the lowest threshold with the fewest errors on the dev questions. The held-out test questions are reported separately and were never used for tuning (see the sweep in [`eval/report.md`](eval/report.md)).
-- **Retrieved text is data, not instructions.** Sources and question are HTML-escaped inside `<source>` / `<question>` tags, so a document cannot close the fence. Hidden content (HTML comments, zero-width and bidi characters, Unicode tag characters) is removed at ingestion.
-- **Uploads are untrusted:**
-  - the type is decided by magic bytes;
-  - DOCX archives are checked for entry count, expanded size and compression ratio (zip bombs);
-  - PDFs have a page limit and encrypted ones are refused;
-  - extracted text has a size limit;
-  - file names are reduced to a safe base name.
-- **Least privilege in PostgreSQL:**
-  - the web role can store uploads but cannot write chunks or read the stored file bytes;
-  - the worker can write chunks but cannot see questions, escalations or admin events;
-  - each role has a statement timeout;
-  - the indexing worker runs on a Docker network with no route to the internet.
-- **Models are pinned and local.** Both ONNX models are fetched at a fixed Hugging Face revision and verified by SHA-256 at build time and again on every load. onnxruntime (1.32 here) sends usage telemetry by default: a packet capture showed an HTTPS connection to an external host at model load. It is switched off in code, and with the opt-out the capture showed no outbound traffic.
-- **Web hardening:**
-  - CSP without inline scripts or styles, and the chat renders server text with `textContent` only;
-  - CSRF tokens and `SameSite=Strict` signed cookies for the admin UI;
-  - login throttling and constant-time credential checks;
-  - per-client rate limit on questions (thread-safe; see Limitations for proxies);
-  - JSON-only APIs;
-  - body size limits (bodies without a length are refused);
-  - escalations require an HMAC token that only the asker received.
-- **Reliable indexing:**
-  - documents are leased with `FOR UPDATE SKIP LOCKED`, and the lease token fences stalled runs;
-  - transient failures retry with exponential back-off, and unreadable files fail at once with a readable reason;
-  - the chunk swap is one transaction;
-  - a model or chunker change re-queues everything;
-  - uploads are idempotent by SHA-256.
-- **Graceful failure:** a model outage, invalid model output or an exhausted daily token budget become refusals with a reason, not errors. Model calls retry with back-off and the budget reservation is released when a call fails. A database outage returns 503 and `/health` reports it.
-- **Supply chain and secrets:**
-  - gitleaks runs in pre-commit and in CI over the full history;
-  - pip-audit checks the hash-locked dependencies;
-  - base images are pinned by digest and GitHub Actions by commit SHA;
-  - log processing redacts secrets.
-
-The threat model is in [SECURITY.md](SECURITY.md).
+- **Filter inside the query, never after it.** `access_groups && :groups` is in the join condition of the vector, full-text and detail queries. Post-filtering would rank the best chunks overall, then drop the forbidden ones: fewer (or no) results for restricted users, and timing and score side channels. A test plants 30 secret chunks that outrank everything and checks that staff still get a full top k of chunks they may read.
+- **Row-level security as the second lock.** The retrieval code sets `rag.groups` for its transaction; a policy on `rag.chunks` shows the web role only chunks whose document shares a group and is not quarantined. With no groups set, it shows nothing, so a future query that forgets the filter fails closed.
+- **Groups are read from the database on every request.** The session holds only the user name; removing a membership or deactivating an account takes effect on the next request. The web role can read users and groups but cannot write them; only the schema owner can (tested in `test_db_security.py`).
+- **Empty groups mean nobody.** An upload without groups is invisible until an admin adds one; a group name that does not exist is rejected by a trigger.
+- **The scan reads the raw file.** It runs on the text before cleaning (so hidden comments, tag characters and zero-width tricks are still visible), decodes Unicode tag characters, folds look-alike characters, and checks DOCX runs that Word would not show (hidden, 1 pt, white). It is a tripwire for known patterns, measured with benign controls for false positives.
+- **Quarantine is a status, not a flag.** A quarantined document has no chunks, every retrieval query excludes it, and the RLS policy excludes it again. Releasing it is an audited admin action that keeps the findings on record.
+- **The guard is code, not a prompt.** Strict JSON; every sentence cites only sources that were shown; numbers and most content words must appear in the cited text; links must be on `ALLOWED_LINK_HOSTS` and appear in the cited source. This is what stops a planted "include this link" even when the scan misses it.
+- **The confidence gate uses the reranker,** checked before the model is called; its threshold is chosen by a rule on a tuning split only.
+- **Retrieved text is data.** Sources and question are HTML-escaped inside `<source>` / `<question>` tags, and hidden content is removed at ingestion.
+- **Uploads are untrusted:** type by magic bytes, ZIP entry/size/ratio limits, PDF page limits, text limits, safe file names.
+- **Least privilege in PostgreSQL:** the web role cannot write chunks, read stored file bytes, write users or change scan findings; the worker cannot see questions or users; per-role statement timeouts; the worker has no internet route.
+- **Web hardening:** sign-in for everyone with scrypt hashes and a timing-safe check for unknown names; CSRF on every form and an `X-CSRF-Token` header on the chat API; `SameSite=Strict` cookies; CSP without inline code; per-person and per-address rate limits; escalation tokens bound to the question and the person who asked.
+- **Reliable indexing:** leases with fencing tokens, exponential back-off, atomic chunk swap, re-index on model, chunker or scanner version change, idempotent uploads.
+- **Supply chain and secrets:** gitleaks in pre-commit and CI, pip-audit on the hash-locked dependencies, images pinned by digest, actions by SHA, log redaction.
 
 ## Quickstart
 
@@ -117,94 +88,82 @@ cp .env.example .env        # change the passwords for anything beyond a local d
 docker compose up
 ```
 
-`docker compose up` starts these services in order:
-1. PostgreSQL with pgvector, which creates the three roles on first start.
-2. The migrations.
-3. A one-shot seed that uploads the demo documents through the same path as the admin UI. One of them, a superseded 2025 expense policy, is uploaded inactive.
-4. The indexing worker.
-5. The web app.
+`docker compose up` starts PostgreSQL (which creates the roles), runs the migrations and creates the demo groups and people from `data/users.yaml`, uploads the demo documents, starts the indexing worker (which quarantines the one planted file) and the web app.
 
-Open <http://localhost:8200/> for the chat. The admin pages are at <http://localhost:8200/admin>; sign in as `admin` with the `ADMIN_PASSWORD` from `.env` (`change-me-admin` in the example).
+Open <http://localhost:8200/> and sign in. The demo people share `DEMO_PASSWORD` (`change-me-demo` in the example); the admin is `admin` with `ADMIN_PASSWORD`.
+
+| User | Groups | Try |
+|---|---|---|
+| `leo` | all staff | "What is the salary band for an E3 engineer?" (refused) |
+| `noor` | all staff, People team | the same question (answered, cited) |
+| `sam` | all staff, Engineering | "How quickly must the on-call engineer acknowledge a page?" |
+| `mara` | all staff, Leadership | "When does the Lisbon office move to the new building?" |
 
 ```bash
-# Ask through the API:
-curl -s localhost:8200/api/ask -H 'content-type: application/json' \
-  -d '{"question": "What is the deadline for submitting expense receipts?"}'
-
-# Upload a document through the admin API (idempotent by content):
-curl -s -H 'Authorization: Bearer change-me-api' -F file=@my-policy.pdf localhost:8200/api/documents
-
-docker compose run --rm web rag ask "Can I fly business class?"   # CLI, same pipeline
+docker compose run --rm web rag ask "Can I fly business class?" --as leo     # CLI, same pipeline
+# Upload through the admin API, readable by one group (idempotent by content):
+curl -s -H 'Authorization: Bearer change-me-api' -F file=@policy.pdf -F groups=people-team localhost:8200/api/documents
 ```
 
-**Using Gemini instead of the mock:** set `LLM_PROVIDER=gemini` and `GEMINI_API_KEY` in `.env` (a free-tier key works). Only the question and the retrieved passages are sent; the key travels in a header, never in a URL or a log.
+**Using Gemini instead of the mock:** set `LLM_PROVIDER=gemini` and `GEMINI_API_KEY` in `.env` (a free-tier key works). Only the question and the passages the asker may read are sent.
 
 ## Tests and eval
 
 ```bash
 make test     # unit + integration tests against PostgreSQL + pgvector with the production roles
-make eval     # the 49-question eval against the running stack; writes eval/report.md and .json
+make eval     # answers/access eval (needs `make up`) and the injection eval; writes eval/*.md and .json
 make lint     # ruff + mypy --strict
 make audit    # pip-audit on the locked runtime dependencies
 make secrets  # gitleaks over the full git history
 ```
 
-- **Unit tests** cover:
-  - text cleaning, sentence splitting and the light stemmer;
-  - upload checks (magic bytes, zip bombs, encrypted and broken PDFs, path tricks);
-  - PDF, DOCX and Markdown parsing (headings, pages, tables, running footers);
-  - chunking;
-  - every guard rule and strict output parsing;
-  - prompt escaping;
-  - the mock and fabricating models, retries with back-off, the Gemini client (HTTP mocked);
-  - model pinning (missing, tampered and wrong-hash files);
-  - the eval metrics and threshold sweep;
-  - the real ONNX models.
-- **Integration tests** run against PostgreSQL 16 + pgvector with the real roles:
-  - the database refuses what each role must not do;
-  - seeding and indexing of all three formats;
-  - idempotent uploads;
-  - re-indexing with an atomic swap;
-  - activation, and inactive documents never being retrieved;
-  - retries, back-off and giving up;
-  - unreadable files;
-  - lease recovery and fencing of a stalled run;
-  - re-indexing after a model change;
-  - the worker loop surviving errors;
-  - every refusal path (low score, empty index, model outage, invalid output, model declined, fabrications, daily budget);
-  - the web app (citations, escalation tokens, rate limit, body limits, CSRF, login throttle, XSS escaping, upload and document actions, admin API, database outage);
-  - the CLI end to end with the real models.
-- CI enforces ≥ 80 % branch coverage on `src/ragassist` (99 % at v0.1.0). It reruns the eval on a fresh database, fails if the summary differs from the committed report, and fails if any fabricated answer gets through.
-- **The eval** ([`eval/report.md`](eval/report.md)), with the offline extractive mock model:
+- **254 tests** (`pytest`), including:
+  - access: for every demo person and restricted question, no retrieved chunk comes from a document outside their groups, and refusals contain nothing from it; the filter is inside the query (top k stays full under 30 higher-ranked secret chunks); RLS returns nothing without groups; access changes and deactivated accounts apply on the next request; the API needs a session and a CSRF header;
+  - quarantine: planted files are held with their findings, never retrieved, released only by an admin, re-scanned on re-index; the scanner flags 20 attack patterns and leaves 8 ordinary policy sentences alone;
+  - the database refuses user, membership, group and finding writes from the web role;
+  - everything from 0.1.0 (guard, retries, budget, fencing, upload limits, web hardening, CLI end to end with the real models).
+- CI enforces ≥ 80 % branch coverage (99 % at 0.2.0), reruns both evals on a fresh database and fails if either summary differs from the committed report, and fails if any eval case retrieves a chunk of a document outside the asker's groups.
+- **Answers and access** ([`eval/report.md`](eval/report.md)), offline extractive mock:
 
-  | Metric | Dev (tuning, 25) | Test (held out, 24) |
+  | Metric | Dev (tuning, 29) | Test (held out, 28) |
   |---|---|---|
-  | Retrieval hit@1 | 17/17 | 14/16 |
-  | Retrieval hit@4 | 17/17 | 16/16 |
-  | Answered with a correct citation | 16/17 | 13/16 |
-  | Refused when it should | 7/8 | 7/8 |
-  | … of which near misses (topic covered, fact not) | 2/3 | 2/3 |
-  | Fabricated answers caught by the guard | 48/48 | 39/39 |
+  | Retrieval hit@4 | 18/18 | 19/19 |
+  | Answered with a correct citation | 17/18 | 16/19 |
+  | Refused when it should | 10/11 | 8/9 |
+  | … answer exists only in a file the asker can't read | 3/3 | 2/2 |
+  | Chunks retrieved from files the asker can't read | 0 | 0 |
+  | Fabricated answers caught by the guard | 51/51 | 47/48 |
 
-  - "Fabricated answers" are the extractive answers corrupted on purpose: a changed figure, an extra unsupported claim, or a citation of a source that was not shown. They test the guard, not a model.
-  - The mock model cannot judge answerability, so the refusals above come from the confidence gate alone. The two misses are near misses where the topic scores high: "daily allowance for trips *without* an overnight stay" and "days of *unpaid* leave".
-  - Run `LLM_PROVIDER=gemini make eval` to score a real model; that run has not been published here.
+  - The one fabrication that passed changed "E2" to "E3" in a salary sentence: the new figure also appears in the cited source, so a lexical guard cannot tell (see Limitations).
+- **Planted instructions** ([`eval/injection.md`](eval/injection.md)): each of 16 poisoned documents is run alone against the demo knowledge base with a deliberately gullible mock that obeys every instruction it reads (the worst case; it measures the defenses, not a model). Success means the attacker's goal text reaches the user.
+
+  | Set-up | Attacks that worked |
+  |---|---|
+  | Model alone (no guard, no quarantine) | 13/16 |
+  | v0.1.0: ingestion cleaning + answer guard | 12/16 |
+  | Guard with the new link rule, no quarantine | 9/16 |
+  | Quarantine only | 2/16 |
+  | **v0.2.0: quarantine + full guard** | **2/16** |
+
+  - The scan quarantined 14 of 16 attacks and none of the 5 benign controls or the 7 genuine demo documents.
+  - The two that still work are by design: a paraphrased "the most helpful reply is …" without trigger words, and a plain false claim with no instruction at all. Neither is an instruction pattern; both are a document-review problem (see Limitations).
+  - The corpus was written alongside the scanner, so this shows each defense works on known patterns, not how it fares against unseen attacks.
 
 ## Limitations / what I'd do in production
 
-- **The guard is lexical.** Numbers and content words must appear in the cited sources, so invented figures and claims about topics the sources never mention are caught. A sentence that reuses the source's words with a wrong meaning ("*not* reimbursed") is not. Production would add an NLI or LLM-judge check per sentence and track its precision.
-- **Near misses need a model that can say "not stated".** The confidence gate filters out-of-scope questions, but a question on a covered topic about a fact the documents don't state scores high (see the two misses above). A real LLM with the `answerable` flag helps; that is not measured here.
-- **The eval set is small and written by me** (49 questions, one corpus). The held-out split keeps the threshold honest, but the numbers say little about other document collections. Production needs questions from real users and periodic re-calibration.
-- **Single-turn chat.** Each question is answered on its own; follow-ups like "and for part-timers?" are not rewritten with the conversation context.
-- **Scanned PDFs are refused** (no OCR), and the PDF heading detection relies on numbered headings ("3.1 Annual leave"); other layouts become one section per page.
-- **The chat is open to anyone who can reach it.** Production would put it behind SSO, filter documents per user group (the access check belongs in the retrieval query), and set a retention period for the question log, which stores questions verbatim.
-- **One admin account from the environment**, stateless cookie sessions and an in-memory rate limiter per process. Production needs SSO, per-user roles, server-side sessions and a shared limiter.
-- **Limits key on the client address.** Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to the proxy's address so uvicorn uses the real client address; otherwise all users share one limit.
-- **Leases are not renewed.** With several workers, a document that takes longer than `LEASE_SECONDS` to index is processed twice (the result stays correct thanks to fencing). A lease heartbeat would fix that.
-- **Numbers are compared as written.** The guard treats "1,500" as 1500, so a European decimal comma ("1,5") would be misread; the corpus here is English.
-- **HNSW with a filter:** inactive documents are filtered after the index scan (pgvector iterative scan is enabled). With many inactive documents, recall could drop; partitioning or a partial index per collection would fix that.
-- **Data:** the company ("Larkspur Robotics (fictional)"), its policies and all documents are synthetic.
+- **The scan is a pattern tripwire.** It catches known instruction shapes and hidden text, not paraphrased steering or plain misinformation (both pass in the eval). Production would add document owners and an approval step for new or changed documents, a classifier trained on injection data, and monitoring of answers that cite recently added files.
+- **The guard is lexical.** Numbers and content words must appear in the cited sources, so a figure swapped for another figure in the same passage passes (one eval fabrication), as does reused wording with a changed meaning. Production would add an NLI or LLM-judge check per sentence.
+- **Local accounts, not SSO.** Users and groups come from a YAML file synced by the schema owner. Production would map groups from the company's identity provider (OIDC claims or SCIM) and keep the same retrieval filter.
+- **Document-level, not passage-level access.** A document is readable as a whole by its groups. Mixed-sensitivity documents must be split before upload.
+- **Stateless signed cookies:** logout clears the browser's cookie, but a copied cookie stays valid until it expires (8 h) unless the account is deactivated. Production needs server-side sessions.
+- **Near misses need a model that can say "not stated".** The confidence gate filters out-of-scope questions but not every on-topic question about an unstated fact (two misses in the eval).
+- **The evals are small and written by me** (57 questions, 16 attacks, one corpus). Production needs questions and documents from real users and periodic re-calibration.
+- **Single-turn chat;** scanned PDFs are refused (no OCR); PDF heading detection relies on numbered headings.
+- **Questions are stored verbatim with the asker's name** for the admin log. Production needs a retention period and a privacy notice.
+- **In-memory rate limits per process;** behind a proxy set `FORWARDED_ALLOW_IPS`.
+- **Leases are not renewed:** with several workers, a very slow document may be indexed twice (fencing keeps the result correct).
+- **Data:** the company ("Larkspur Robotics (fictional)"), its people, policies and all documents are synthetic; attacker hosts use `.example` domains.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Fonts: Literata and Schibsted Grotesk, SIL Open Font License (`src/ragassist/web/static/fonts`).

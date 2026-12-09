@@ -15,12 +15,20 @@ from alembic.config import Config
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
+from ragassist.access import sync_users
 from ragassist.answer import Assistant
 from ragassist.config import Settings
 from ragassist.db.session import make_engine
 from ragassist.documents import seed
 from ragassist.indexer import Indexer
-from tests.helpers import DOCS, HashEmbedder, OverlapReranker, ScriptedProvider, make_settings
+from tests.helpers import (
+    DOCS,
+    PASSWORDS,
+    HashEmbedder,
+    OverlapReranker,
+    ScriptedProvider,
+    make_settings,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 URLS = {k: os.environ.get(f"TEST_{k.upper()}_URL") for k in ("owner", "worker", "web")}
@@ -54,7 +62,11 @@ def migrated() -> Iterator[None]:
 
 @pytest.fixture(scope="session")
 def owner_engine(migrated: None) -> Engine:
-    return make_engine(URLS["owner"] or "")
+    engine = make_engine(URLS["owner"] or "")
+    with Session(engine) as session:  # the demo groups and people, once per run
+        sync_users(session, ROOT / "data" / "users.yaml", PASSWORDS)
+        session.commit()
+    return engine
 
 
 @pytest.fixture(scope="session")
@@ -120,4 +132,4 @@ def seeded(web_engine: Engine, indexer: Indexer, settings: Settings) -> None:
     with Session(web_engine) as session:
         seed(session, DOCS, max_bytes=settings.max_upload_bytes)
         session.commit()
-    assert index_all(indexer) == 4
+    assert index_all(indexer) == 8  # 7 indexed, the planted notice quarantined

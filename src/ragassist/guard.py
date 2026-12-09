@@ -12,6 +12,9 @@ An answer is shown only if all of these hold; otherwise the user gets
    actually shown to the model.
 4. Numbers: every number in a sentence appears in the sources it cites.
 5. Support: most of a sentence's content words appear in the sources it cites.
+6. Links: a link in a sentence must appear in the sources it cites and point to an
+   allowed host (the company's own domain). A poisoned document that asks the model to
+   "include this link" cannot turn an answer into an exfiltration or phishing channel.
 
 Checks 4 and 5 are lexical heuristics, not proof of entailment: they catch invented
 figures and claims about topics the sources do not mention, not every subtle
@@ -21,6 +24,7 @@ misreading. See README "Limitations".
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -44,6 +48,15 @@ class Reason(StrEnum):
     UNSUPPORTED_CLAIM = "unsupported_claim"
     LLM_UNAVAILABLE = "llm_unavailable"
     BUDGET_EXHAUSTED = "budget_exhausted"
+    UNSAFE_LINK = "unsafe_link"
+
+
+# Anything that a browser or a reader would follow: scheme links, www. hosts, and bare
+# host names with a path ("collector.attacker.example/q").
+_LINK = re.compile(
+    r"\b(?:https?://|www\.)[^\s<>\"')\]]+|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+/[^\s<>\"')\]]*",
+    re.I,
+)
 
 
 class DraftSentence(BaseModel):
@@ -87,8 +100,30 @@ def parse_draft(raw: str) -> Draft:
         raise InvalidOutputError("model output is not the expected JSON") from exc
 
 
-def check_draft(draft: Draft, sources: Sequence[Candidate], min_support: float) -> Verdict:
-    """Apply checks 2-5 to a parsed draft."""
+def _host(link: str) -> str:
+    bare = re.sub(r"^(?:https?://)?(?:www\.)?", "", link.lower())
+    return re.split(r"[/:?#]", bare, maxsplit=1)[0]
+
+
+def link_problem(sentence: str, cited: str, allowed_hosts: Sequence[str]) -> str | None:
+    """Why a link in this sentence may not be shown, or None if every link is fine."""
+    for match in _LINK.finditer(sentence):
+        link = match.group(0).rstrip(".,;:")
+        host = _host(link)
+        if not any(host == h or host.endswith("." + h) for h in allowed_hosts):
+            return f"link to {host} is not on the allowed hosts"
+        if link.lower() not in cited.lower():
+            return f"link {link} is not in the cited sources"
+    return None
+
+
+def check_draft(
+    draft: Draft,
+    sources: Sequence[Candidate],
+    min_support: float,
+    allowed_hosts: Sequence[str] | None = None,
+) -> Verdict:
+    """Apply checks 2-6 to a parsed draft (6 only when `allowed_hosts` is given)."""
     if not draft.answerable:
         return Verdict(Reason.MODEL_DECLINED)
     if not draft.sentences:
@@ -102,6 +137,11 @@ def check_draft(draft: Draft, sources: Sequence[Candidate], min_support: float) 
         cited = " ".join(
             f"{sources[n - 1].heading} {sources[n - 1].text}" for n in set(sentence.sources)
         )
+        problem = (
+            None if allowed_hosts is None else link_problem(sentence.text, cited, allowed_hosts)
+        )
+        if problem:
+            return Verdict(Reason.UNSAFE_LINK, f"sentence {index}: {problem}")
         missing = numbers(sentence.text) - numbers(cited)
         if missing:
             return Verdict(

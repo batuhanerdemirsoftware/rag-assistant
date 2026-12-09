@@ -14,6 +14,7 @@ from docx import Document as DocxDocument
 from fpdf import FPDF
 from pydantic import SecretStr
 
+from ragassist.access import Principal
 from ragassist.config import Settings
 from ragassist.llm.base import Completion, Prompt
 from ragassist.llm.mock import MockProvider
@@ -22,6 +23,14 @@ from ragassist.text import content_words
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "data" / "docs"
+PASSWORDS = {"admin": "test-password", "demo": "demo-password"}
+
+# The demo people (data/users.yaml), as the answer pipeline sees them.
+STAFF = Principal("leo", "Leo Brandt", ("all-staff",))
+PEOPLE = Principal("noor", "Noor Haddad", ("all-staff", "people-team"))
+ENGINEER = Principal("sam", "Sam Okafor", ("all-staff", "engineering"))
+LEADER = Principal("mara", "Mara Lindqvist", ("all-staff", "leadership"))
+NOBODY = Principal("ghost", "No groups", ())
 
 
 def make_settings(**overrides: Any) -> Settings:
@@ -30,10 +39,10 @@ def make_settings(**overrides: Any) -> Settings:
         "llm_backoff_max_seconds": 0.0,
         "index_backoff_base_seconds": 0.0,
         "index_backoff_max_seconds": 0.0,
-        "admin_username": "admin",
         "admin_password": SecretStr("test-password"),
         "session_secret": SecretStr("test-session-secret"),
         "admin_api_token": SecretStr("test-api-token"),
+        "demo_password": SecretStr("demo-password"),
         "eval_report_path": str(ROOT / "eval" / "report.json"),
         "min_rerank_score": 0.0,
         "log_format": "console",

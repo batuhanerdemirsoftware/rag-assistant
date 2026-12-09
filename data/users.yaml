@@ -1,0 +1,28 @@
+# Demo people and groups (all fictional). `rag users data/users.yaml` creates or updates
+# them; the migrate service runs it as the schema owner, which is the only role that can
+# write users and memberships. Passwords come from the environment, never from this file:
+# `password: admin` uses ADMIN_PASSWORD, `password: demo` uses DEMO_PASSWORD.
+groups:
+  - {name: all-staff, label: All staff}
+  - {name: people-team, label: People team}
+  - {name: engineering, label: Engineering}
+  - {name: leadership, label: Leadership}
+
+users:
+  - username: admin
+    display_name: Knowledge base admin
+    password: admin
+    admin: true
+    groups: [all-staff, people-team, engineering, leadership]
+  - username: leo
+    display_name: Leo Brandt
+    groups: [all-staff]
+  - username: noor
+    display_name: Noor Haddad
+    groups: [all-staff, people-team]
+  - username: sam
+    display_name: Sam Okafor
+    groups: [all-staff, engineering]
+  - username: mara
+    display_name: Mara Lindqvist
+    groups: [all-staff, leadership]

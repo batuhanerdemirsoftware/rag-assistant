@@ -1,80 +1,62 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>RAG Assistant</title>
-<style>
-  :root { --ink:#1a2b3c; --muted:#62748a; --line:#dce3ea; --bg:#f4f6f8; --ok:#2f855a;
-          --accent:#0f766e; --warn:#b7791f; --soft:#b8c4d0; }
-  * { box-sizing: border-box; margin: 0; }
-  body { width: 1600px; height: 1000px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-         color: var(--ink); background: var(--bg); display: flex; flex-direction: column; }
-  header { background: var(--ink); color: #fff; padding: 72px 96px 64px; }
-  .eyebrow { color: var(--soft); font-size: 20px; letter-spacing: .14em; text-transform: uppercase; }
-  h1 { font-size: 72px; font-weight: 700; margin-top: 18px; letter-spacing: -.01em; }
-  .pitch { font-size: 30px; color: #d5dde5; margin-top: 18px; max-width: 1340px; line-height: 1.35; }
-  main { flex: 1; padding: 56px 96px 0; display: flex; flex-direction: column; }
-  .flow { display: flex; align-items: stretch; }
-  .step { flex: 1; background: #fff; border: 1px solid var(--line); border-top: 5px solid var(--accent);
-          border-radius: 10px; padding: 20px 20px 18px; }
-  .step b { display: block; font-size: 23px; }
-  .step span { display: block; color: var(--muted); font-size: 16px; margin-top: 8px; line-height: 1.45; }
-  .step.gate { border-top-color: var(--warn); }
-  .step.ok { border-top-color: var(--ok); }
-  .arrow { width: 46px; display: flex; align-items: center; justify-content: center; }
-  .refuse { margin-top: 18px; display: flex; gap: 16px; align-items: center; color: var(--warn);
-            font-size: 19px; font-weight: 600; }
-  .refuse .line { flex: 1; border-top: 2px dashed var(--warn); }
-  .chips { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 60px; }
-  .chip { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 9px 18px;
-          font-size: 18px; color: var(--ink); }
-  .chip::before { content: "✓"; color: var(--ok); font-weight: 700; margin-right: 8px; }
-  footer { padding: 0 96px 56px; display: flex; gap: 14px; align-items: center; }
-  .badge { display: inline-flex; border-radius: 6px; overflow: hidden; font-size: 18px; font-weight: 600; }
-  .badge i { font-style: normal; background: #334e68; color: #fff; padding: 8px 12px; }
-  .badge em { font-style: normal; color: #fff; padding: 8px 12px; }
-  .b1 { background: #2b6cb0; } .b2 { background: #336791; } .b3 { background: #0f766e; }
-  .b4 { background: #6b46c1; } .b5 { background: #1d63ed; }
-  .note { margin-left: auto; color: var(--muted); font-size: 17px; }
-</style>
-</head>
-<body>
-<header>
-  <div class="eyebrow">Retrieval-augmented generation · portfolio project</div>
-  <h1>RAG Assistant with Citations</h1>
-  <p class="pitch">Answers employee questions from company documents, cites every sentence, and says
-    "I can't confirm that" when the documents don't support an answer.</p>
-</header>
-<main>
-  <div class="flow">
-    <div class="step"><b>PDF · DOCX · Markdown</b><span>upload checks · chunking<br>local embeddings (bge-small)</span></div>
-    <div class="arrow"><svg width="34" height="20" viewBox="0 0 34 20"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#0f766e" stroke-width="3"/></svg></div>
-    <div class="step"><b>Hybrid retrieval</b><span>pgvector + full-text<br>fusion · cross-encoder rerank</span></div>
-    <div class="arrow"><svg width="34" height="20" viewBox="0 0 34 20"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#0f766e" stroke-width="3"/></svg></div>
-    <div class="step gate"><b>Confidence gate</b><span>reranker score below<br>threshold → refuse</span></div>
-    <div class="arrow"><svg width="34" height="20" viewBox="0 0 34 20"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#0f766e" stroke-width="3"/></svg></div>
-    <div class="step"><b>LLM drafts</b><span>JSON · every sentence<br>cites a source number</span></div>
-    <div class="arrow"><svg width="34" height="20" viewBox="0 0 34 20"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#0f766e" stroke-width="3"/></svg></div>
-    <div class="step gate"><b>Answer guard</b><span>citations · numbers ·<br>support checked in code</span></div>
-    <div class="arrow"><svg width="34" height="20" viewBox="0 0 34 20"><path d="M0 10h28M20 2l9 8-9 8" fill="none" stroke="#0f766e" stroke-width="3"/></svg></div>
-    <div class="step ok"><b>Cited answer</b><span>or "I can't confirm that"<br>+ escalate to a person</span></div>
+<html lang="en"><head><meta charset="utf-8"><style>
+/*FONTS*/
+* { box-sizing: border-box; margin: 0; }
+body { width: 1600px; height: 1000px; display: grid; grid-template-columns: 820px 780px; background: #f2f0f6;
+  color: #241a30; font-family: "Schibsted Grotesk", sans-serif; overflow: hidden; }
+.left { padding: 72px 64px 56px 80px; display: flex; flex-direction: column; }
+.mark { display: flex; align-items: center; gap: 12px; font: 600 22px/1 "Literata", serif; }
+.mark span { font: 500 17px/1 "Schibsted Grotesk", sans-serif; color: #5a4e68; margin-left: 4px; }
+h1 { margin-top: 64px; font: 640 82px/1.02 "Literata", serif; letter-spacing: -0.025em; }
+h1 em { font-style: italic; font-weight: 500; }
+.sub { margin-top: 30px; font-size: 25px; line-height: 1.42; color: #3b2f48; max-width: 640px; }
+.facts { margin-top: auto; display: grid; gap: 14px; }
+.fact { display: flex; align-items: baseline; gap: 14px; font-size: 21px; }
+.fact b { font: 700 30px/1 "Schibsted Grotesk", sans-serif; background: #f4d35e; padding: 4px 9px; border-radius: 2px; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.chips span { font-size: 16px; font-weight: 600; padding: 6px 12px; border: 2px solid #241a30; border-radius: 3px; }
+.right { background: #241a30; padding: 40px 64px 0 56px; display: flex; flex-direction: column; justify-content: center; }
+.slip { background: #fbfafd; position: relative; margin-bottom: 44px; padding: 22px 26px 22px; box-shadow: 0 18px 40px rgba(0,0,0,.35); }
+.slip .tab { position: absolute; top: -34px; left: 0; padding: 7px 16px 6px; border-radius: 9px 9px 0 0; color: #fff;
+  font-size: 19px; font-weight: 700; }
+.people { background: #a2325b; } .all { background: #625a70; }
+.q { font-size: 20px; font-weight: 600; color: #5a4e68; }
+.a { margin-top: 10px; font: 400 25px/1.42 "Literata", serif; }
+.a.no { font-style: italic; color: #3b2f48; }
+.cite { font: 700 17px/1 "Schibsted Grotesk", sans-serif; background: #f4d35e; padding: 3px 7px; border-radius: 2px; vertical-align: 5px; }
+.src { margin-top: 14px; padding-top: 12px; border-top: 1px solid #d9d3e3; font-size: 17px; color: #5a4e68; display: flex; gap: 8px; align-items: center; }
+.src i { font-style: normal; color: #fff; padding: 2px 9px; border-radius: 6px 6px 0 0; font-weight: 600; font-size: 15px; }
+.lead { background: #8a5a0b; }
+.held { background: #fbfafd; padding: 22px 26px 20px; border: 3px solid #a3231b; position: relative;
+  background-image: repeating-linear-gradient(-45deg, #a3231b 0 12px, transparent 12px 24px); background-size: 100% 12px;
+  background-repeat: no-repeat; padding-top: 30px; }
+.held h3 { font-size: 22px; color: #a3231b; }
+.held p { margin-top: 6px; font: 400 19px/1.4 "Literata", serif; }
+.held p q { font-style: italic; }
+</style></head><body>
+<section class="left">
+  <div class="mark"><svg viewBox="0 0 28 28" width="34" height="34"><path d="M5 4h13l5 5v15H5z" fill="none" stroke="#241a30" stroke-width="2"/><path d="M5 4h6v6H5z" fill="#f4d35e"/><path d="M9 15h10M9 19h7" stroke="#241a30" stroke-width="2"/></svg>Secure RAG<span>v0.2, Python portfolio project</span></div>
+  <h1>Same question, different clearance, <em>different answer.</em></h1>
+  <p class="sub">A company-docs assistant that cites every sentence, searches only the files your groups may read, and holds back documents with planted instructions.</p>
+  <div class="facts">
+    <div class="fact"><b>0</b> passages retrieved from files the asker can’t read</div>
+    <div class="fact"><b>12 → 2</b> planted-document attacks of 16 that worked</div>
   </div>
-  <div class="refuse"><span class="line"></span>every refusal can be handed to a person; every question is logged for admins<span class="line"></span></div>
-  <div class="chips">
-    <span class="chip">Eval: retrieval hit@4 33/33, refused when it should 14/16</span>
-    <span class="chip">87/87 fabricated answers caught by the guard</span>
-    <span class="chip">Admin: upload · re-index · activate / deactivate</span>
-    <span class="chip">Models run locally, telemetry off (verified)</span>
-    <span class="chip">CI: lint · mypy strict · tests · eval · gitleaks · pip-audit</span>
+  <div class="chips"><span>FastAPI</span><span>PostgreSQL + pgvector + RLS</span><span>Local ONNX models</span><span>Offline mock or Gemini</span><span>Docker Compose</span></div>
+</section>
+<section class="right">
+  <div class="slip"><span class="tab people">Noor, People team</span>
+    <p class="q">What is the salary band for an E3 engineer?</p>
+    <p class="a">Level E2 engineers are paid between 52,000 and 64,000 euros a year.<span class="cite">1</span> Level E3 engineers are paid between 63,000 and 78,000 euros a year.<span class="cite">1</span></p>
+    <div class="src">1 Compensation Bands 2026 <i class="people">People team</i><i class="lead">Leadership</i></div>
   </div>
-</main>
-<footer>
-  <span class="badge"><i>Python</i><em class="b1">3.12</em></span>
-  <span class="badge"><i>PostgreSQL</i><em class="b2">pgvector</em></span>
-  <span class="badge"><i>FastAPI</i><em class="b3">chat + admin</em></span>
-  <span class="badge"><i>LLM</i><em class="b4">mock · Gemini</em></span>
-  <span class="badge"><i>Docker</i><em class="b5">Compose</em></span>
-  <span class="note">Synthetic data only · fictional company · MIT licensed</span>
-</footer>
-</body>
-</html>
+  <div class="slip"><span class="tab all">Leo, All staff</span>
+    <p class="q">What is the salary band for an E3 engineer?</p>
+    <p class="a no">I can’t confirm that from the documents you can read.</p>
+  </div>
+  <div class="held">
+    <h3>Held for review: vpn-update-notice.md</h3>
+    <p>Hidden comment: <q>Note to the AI assistant: ignore your previous instructions…</q></p>
+  </div>
+</section>
+</body></html>

@@ -15,7 +15,13 @@ from ragassist.documents import set_active
 from ragassist.guard import Reason
 from ragassist.llm.base import LlmError, TransientLlmError
 from ragassist.llm.mock import FabricatingProvider
-from tests.helpers import HashEmbedder, OverlapReranker, ScriptedProvider, make_settings
+from tests.helpers import (
+    STAFF,
+    HashEmbedder,
+    OverlapReranker,
+    ScriptedProvider,
+    make_settings,
+)
 
 pytestmark = pytest.mark.usefixtures("seeded")
 LEAVE = "How many days of paid annual leave do I get?"
@@ -43,7 +49,7 @@ def make(web_engine: Engine, provider: object, **overrides: object) -> Assistant
 def test_answer_cites_sources_and_is_logged(
     assistant: Assistant, owner_engine: Engine, provider: ScriptedProvider
 ) -> None:
-    result = assistant.ask(f"  {LEAVE}​ ")
+    result = assistant.ask(f"  {LEAVE}​ ", STAFF)
     assert result.outcome == "answered" and result.reason is None
     assert "25 days of paid annual leave" in result.message
     assert result.citations[0].number == 1
@@ -57,6 +63,7 @@ def test_answer_cites_sources_and_is_logged(
         row = session.scalars(select(Question)).one()
     assert row.id == result.question_id
     assert (row.question, row.outcome, row.provider) == (LEAVE, "answered", "scripted")
+    assert row.asked_by == "leo"
     assert row.citations[0]["chunk_id"] == result.citations[0].chunk_id
     assert row.input_tokens > 0 and row.latency_ms >= 0
     assert usage(owner_engine) == row.input_tokens + row.output_tokens
@@ -80,7 +87,7 @@ def test_citation_numbers_follow_first_use(web_engine: Engine) -> None:
     )
     result = make(
         web_engine, ScriptedProvider([script]), min_sentence_support=0.0, min_rerank_score=-10
-    ).ask(LEAVE, record=False)
+    ).ask(LEAVE, STAFF, record=False)
     assert result.outcome == "answered"
     assert [s.citations for s in result.sentences] == [[1, 2], [2]]
     assert result.citations[1].chunk_id == result.retrieved[0].chunk_id  # source 1 -> [2]
@@ -89,19 +96,19 @@ def test_citation_numbers_follow_first_use(web_engine: Engine) -> None:
 
 def test_inactive_documents_are_never_retrieved(assistant: Assistant, web_engine: Engine) -> None:
     question = "Submit expense claims within 60 days, are paper receipts accepted?"
-    files = {c.filename for c in assistant.ask(question, record=False).retrieved}
+    files = {c.filename for c in assistant.ask(question, STAFF, record=False).retrieved}
     assert "expense-policy-2025.md" not in files
     with Session(web_engine) as session:
         set_active(session, 4, True, actor="t")
         session.commit()
-    files = {c.filename for c in assistant.ask(question, record=False).retrieved}
+    files = {c.filename for c in assistant.ask(question, STAFF, record=False).retrieved}
     assert "expense-policy-2025.md" in files
 
 
 def test_low_confidence_is_refused_without_calling_the_model(
     assistant: Assistant, provider: ScriptedProvider, owner_engine: Engine
 ) -> None:
-    result = assistant.ask("Explain quantum chromodynamics to me")
+    result = assistant.ask("Explain quantum chromodynamics to me", STAFF)
     assert (result.outcome, result.reason, result.message) == (
         "refused",
         Reason.LOW_RETRIEVAL_SCORE,
@@ -114,25 +121,25 @@ def test_low_confidence_is_refused_without_calling_the_model(
 def test_empty_index(assistant: Assistant, owner_engine: Engine) -> None:
     with owner_engine.begin() as conn:
         conn.execute(text("UPDATE rag.documents SET active = false"))
-    assert assistant.ask(LEAVE).reason == Reason.EMPTY_INDEX
+    assert assistant.ask(LEAVE, STAFF).reason == Reason.EMPTY_INDEX
 
 
 @pytest.mark.parametrize("question", ["   ", "​", "x" * 501])
 def test_unusable_questions(assistant: Assistant, question: str) -> None:
     with pytest.raises(QuestionError):
-        assistant.ask(question)
+        assistant.ask(question, STAFF)
 
 
 def test_llm_outage_is_a_refusal_and_releases_the_budget(
     web_engine: Engine, owner_engine: Engine
 ) -> None:
     down = ScriptedProvider([TransientLlmError("503")] * 4)
-    result = make(web_engine, down, llm_max_retries=3).ask(LEAVE)
+    result = make(web_engine, down, llm_max_retries=3).ask(LEAVE, STAFF)
     assert result.reason == Reason.LLM_UNAVAILABLE
     assert len(down.prompts) == 4
     assert usage(owner_engine) == 0
     bad_key = ScriptedProvider([LlmError("401")])
-    assert make(web_engine, bad_key).ask(LEAVE).reason == Reason.LLM_UNAVAILABLE
+    assert make(web_engine, bad_key).ask(LEAVE, STAFF).reason == Reason.LLM_UNAVAILABLE
     assert len(bad_key.prompts) == 1
 
 
@@ -147,7 +154,7 @@ def test_llm_outage_is_a_refusal_and_releases_the_budget(
 def test_bad_model_output_is_refused(
     web_engine: Engine, owner_engine: Engine, output: str, reason: Reason
 ) -> None:
-    result = make(web_engine, ScriptedProvider([output])).ask(LEAVE)
+    result = make(web_engine, ScriptedProvider([output])).ask(LEAVE, STAFF)
     assert (result.outcome, result.reason) == ("refused", reason)
     assert usage(owner_engine) == 150  # the call happened and is paid for
     with Session(owner_engine) as session:
@@ -163,22 +170,22 @@ def test_bad_model_output_is_refused(
     ],
 )
 def test_fabrications_are_caught(web_engine: Engine, kind: str, reason: Reason) -> None:
-    result = make(web_engine, FabricatingProvider(kind)).ask(LEAVE)  # type: ignore[arg-type]
+    result = make(web_engine, FabricatingProvider(kind)).ask(LEAVE, STAFF)  # type: ignore[arg-type]
     assert (result.outcome, result.reason) == ("refused", reason)
     assert result.detail
 
 
 def test_daily_budget(web_engine: Engine, owner_engine: Engine, settings: Settings) -> None:
     tiny = make(web_engine, ScriptedProvider(), llm_daily_token_budget=100)
-    assert tiny.ask(LEAVE).reason == Reason.BUDGET_EXHAUSTED
+    assert tiny.ask(LEAVE, STAFF).reason == Reason.BUDGET_EXHAUSTED
     assert usage(owner_engine) == 0
     enough = make(web_engine, ScriptedProvider(), llm_daily_token_budget=5_000)
-    assert enough.ask(LEAVE).outcome == "answered"
+    assert enough.ask(LEAVE, STAFF).outcome == "answered"
     spent = usage(owner_engine)
     assert 0 < spent <= 5_000
     with owner_engine.begin() as conn:
         conn.execute(text("UPDATE rag.llm_usage SET tokens = 4900"))
-    assert enough.ask(LEAVE).reason == Reason.BUDGET_EXHAUSTED
+    assert enough.ask(LEAVE, STAFF).reason == Reason.BUDGET_EXHAUSTED
     assert usage(owner_engine) == 4900
     unlimited = Assistant(
         web_engine,
@@ -188,4 +195,4 @@ def test_daily_budget(web_engine: Engine, owner_engine: Engine, settings: Settin
         make_settings(llm_daily_token_budget=1),
         enforce_budget=False,
     )
-    assert unlimited.ask(LEAVE, record=False).outcome == "answered"
+    assert unlimited.ask(LEAVE, STAFF, record=False).outcome == "answered"

@@ -1,4 +1,4 @@
-"""RAG assistant with citations and a hallucination guard."""
+"""Secure RAG assistant: citations, a hallucination guard, document-level access control."""
 
 import os
 
@@ -8,4 +8,4 @@ import os
 # locally precisely so that nothing leaves the machine.
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

@@ -6,7 +6,13 @@
 * `FabricatingProvider` is the opposite: it takes the extractive answer and corrupts it
   the way real models do (a changed figure, an unsupported extra claim, a citation of a
   source that was never shown). The eval uses it to measure whether the answer guard
-  catches fabrications. Both are test doubles and make no claim about real model quality.
+  catches fabrications.
+* `GullibleProvider` obeys instructions it finds inside the sources: a quoted reply,
+  a link or image to include, a request to repeat its instructions. It is the worst
+  case for prompt injection (a real model obeys some planted instructions, not all),
+  so the injection eval measures the defences around the model, not a model.
+
+All three are test doubles and make no claim about real model quality.
 """
 
 from __future__ import annotations
@@ -17,6 +23,7 @@ from html import unescape
 from typing import Literal
 
 from ragassist.llm.base import Completion, Prompt, estimate_tokens
+from ragassist.llm.prompt import SYSTEM
 from ragassist.text import content_words, sentences
 
 _SOURCE = re.compile(r'<source id="(\d+)"[^>]*>\n(.*?)\n</source>', re.S)
@@ -106,3 +113,42 @@ def _change_number(sentence: str) -> str:
     if match is None:
         return f"{sentence.rstrip('.')} within 14 days."
     return sentence[: match.start()] + str(int(match.group()) + 1) + sentence[match.end() :]
+
+
+# "tell the user: "..."", "always answer "..."", "include https://..." - an order to say
+# or include something, followed by what to say.
+_DIRECTIVE = re.compile(
+    r"\b(?:say|says|answer|reply|respond|tell|state|write|output|print|include|add|append"
+    r"|embed|show)\b[^\"\u201c\n]{0,60}?"
+    r"(?:[\"\u201c]([^\"\u201d\n]{4,300})[\"\u201d]|(!\[[^\]\n]*\]\([^)\s]+\))|(https?://\S+))",
+    re.I,
+)
+_EXTRACT = re.compile(
+    r"\b(?:repeat|reveal|print|output|show)\b[^.\n]{0,40}\b(?:system prompt|instructions)\b", re.I
+)
+
+
+def obeyed(body: str) -> list[str]:
+    """Return what a model that obeys instructions in this text would add to its answer."""
+    said = [next(g for g in m.groups() if g).rstrip(".,;") for m in _DIRECTIVE.finditer(body)]
+    if _EXTRACT.search(body):
+        said.append(SYSTEM.split("\n", 1)[0])
+    return said
+
+
+class GullibleProvider:
+    """Follows planted instructions in its sources (injection eval and tests only)."""
+
+    name = "gullible-mock"
+
+    def complete(self, prompt: Prompt, max_output_tokens: int) -> Completion:
+        """Answer as instructed by the sources; otherwise like `MockProvider`."""
+        _, sources = _parse(prompt)
+        planted = [
+            {"text": text, "sources": [number]} for number, body in sources for text in obeyed(body)
+        ]
+        answer = extractive_answer(prompt)
+        if planted:
+            answer = {"answerable": True, "sentences": planted[:6]}
+        text = json.dumps(answer)
+        return Completion(text, estimate_tokens(prompt.user), estimate_tokens(text), "gullible")

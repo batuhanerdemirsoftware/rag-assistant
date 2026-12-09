@@ -104,7 +104,7 @@ def test_summary_sweep_and_report(tmp_path: Path) -> None:
     assert report["summary"]["test"]["cases"] == 1
     markdown = render_markdown(report)
     assert "| 3 ✔ ← |" in markdown
-    assert "| r1 | dev | refuse (near miss) | answered |" in markdown
+    assert "| r1 | dev | all-staff | refuse (near miss) | answered |" in markdown
     write_report(report, tmp_path / "out")
     assert (tmp_path / "out" / "report.json").is_file()
     assert (tmp_path / "out" / "report.md").read_text() == markdown

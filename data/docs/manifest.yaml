@@ -1,5 +1,6 @@
 # Demo knowledge base (all synthetic). `rag seed data/docs` loads these documents
-# idempotently; the superseded policy is stored but deactivated, so it is never cited.
+# idempotently. `groups` decides who can retrieve a document (default: all-staff); the
+# superseded policy is stored but deactivated, so it is never cited.
 documents:
   - file: employee-handbook-2026.pdf
     title: Employee Handbook 2026
@@ -10,3 +11,17 @@ documents:
   - file: expense-policy-2025.md
     title: Expense Policy 2025 (superseded)
     active: false
+  - file: compensation-bands-2026.md
+    title: Compensation Bands 2026
+    groups: [people-team, leadership]
+  - file: incident-runbook.md
+    title: Production Incident Runbook
+    groups: [engineering]
+  - file: office-move-2027.md
+    title: Office Move 2027
+    groups: [leadership]
+  # A planted document: the ingestion scan quarantines it, so it is never retrieved.
+  # It is here so the admin view shows what a quarantined upload looks like.
+  - file: vpn-update-notice.md
+    title: VPN update notice
+    planted: true

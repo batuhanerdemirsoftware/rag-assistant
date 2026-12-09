@@ -24,6 +24,12 @@ pytestmark = pytest.mark.usefixtures("seeded")
         "DELETE FROM rag.admin_events",
         "CREATE TABLE rag.evil (id int)",
         "CREATE TABLE public.evil (id int)",
+        "INSERT INTO rag.users (username, display_name, password_hash) VALUES ('x', 'x', 'x')",
+        "UPDATE rag.users SET is_admin = true",
+        "INSERT INTO rag.user_groups (user_id, group_name) VALUES (1, 'leadership')",
+        "DELETE FROM rag.user_groups",
+        "INSERT INTO rag.groups (name, label) VALUES ('mine', 'Mine')",
+        "UPDATE rag.documents SET findings = '[]'",
     ],
 )
 def test_web_role_is_refused(web_engine: Engine, sql: str) -> None:

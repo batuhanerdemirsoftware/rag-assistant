@@ -30,7 +30,7 @@ MAX_TRACKED_KEYS = 10_000
 
 
 class LoginRequiredError(Exception):
-    """Raised by the `admin` dependency; turned into a redirect to /login."""
+    """Raised when a page needs a signed-in person; turned into a redirect to /login."""
 
 
 def body_limit_middleware(
@@ -120,9 +120,10 @@ def check_secret(given: str, expected: str) -> bool:
     return bool(expected) and hmac.compare_digest(given.encode(), expected.encode())
 
 
-def escalation_token(secret: str, question_id: int) -> str:
-    """Proof that the caller received this answer: only they can escalate the question."""
-    return hmac.new(secret.encode(), f"escalate:{question_id}".encode(), hashlib.sha256).hexdigest()
+def escalation_token(secret: str, question_id: int, username: str) -> str:
+    """Proof that this person received this answer: only they can escalate the question."""
+    message = f"escalate:{question_id}:{username}".encode()
+    return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 
 
 def csrf_token(request: Request) -> str:
@@ -135,15 +136,9 @@ def csrf_token(request: Request) -> str:
 
 
 def require_csrf(request: Request, submitted: str) -> None:
-    """Raise 403 unless the form's token matches the session's token."""
+    """Raise 403 unless the form's (or header's) token matches the session's token."""
     expected = request.session.get("csrf")
-    if not isinstance(expected, str) or not hmac.compare_digest(expected, submitted):
+    if not isinstance(expected, str) or not hmac.compare_digest(
+        expected.encode(), submitted.encode()
+    ):
         raise HTTPException(status_code=403, detail="invalid CSRF token")
-
-
-def admin(request: Request) -> str:
-    """Dependency: the logged-in admin's name, or a redirect to the login page."""
-    user = request.session.get("user")
-    if not isinstance(user, str) or not user:
-        raise LoginRequiredError
-    return user

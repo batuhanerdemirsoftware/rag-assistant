@@ -16,6 +16,7 @@ from typing import Any
 
 from sqlalchemy import Engine, insert, text
 
+from ragassist.access import Principal
 from ragassist.config import Settings
 from ragassist.db.tables import Question
 from ragassist.guard import InvalidOutputError, Reason, check_draft, parse_draft
@@ -27,7 +28,7 @@ from ragassist.retrieval import Candidate, retrieve
 from ragassist.text import clean
 
 log = get_logger(__name__)
-REFUSAL = "I can't confirm that from the documents I have access to."
+REFUSAL = "I can't confirm that from the documents you can read."
 
 _RESERVE = text(
     """
@@ -54,6 +55,7 @@ class Citation:
     document_id: int
     label: str
     text: str
+    access_groups: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -95,6 +97,7 @@ class AnswerResult:
                     "document_id": c.document_id,
                     "source": c.label,
                     "text": c.text,
+                    "groups": list(c.access_groups),
                 }
                 for c in self.citations
             ],
@@ -133,7 +136,7 @@ class Assistant:
 
     def __init__(
         self,
-        engine: Engine,
+        engine: Engine | None,
         embedder: Embedder,
         reranker: Reranker,
         provider: Provider,
@@ -141,17 +144,24 @@ class Assistant:
         *,
         enforce_budget: bool = True,
         sleep: Callable[[float], None] = time.sleep,
+        check_links: bool = True,  # False only to reproduce the v0.1.0 guard in the eval
     ) -> None:
+        if engine is None and enforce_budget:
+            raise ValueError("the token budget needs a database")
         self.engine = engine
         self.embedder = embedder
         self.reranker = reranker
         self.provider = provider
         self.settings = settings
         self.enforce_budget = enforce_budget
+        self.check_links = check_links
         self.sleep = sleep
 
-    def ask(self, question: str, *, record: bool = True) -> AnswerResult:
-        """Answer one question; `record=False` skips the question log (used by the eval)."""
+    def ask(self, question: str, principal: Principal, *, record: bool = True) -> AnswerResult:
+        """Answer one question for one person, from the documents they may read.
+
+        `record=False` skips the question log (used by the eval).
+        """
         question = " ".join(clean(question).split())
         if not question:
             raise QuestionError("the question is empty")
@@ -160,30 +170,41 @@ class Assistant:
                 f"the question is longer than {self.settings.max_question_chars} characters"
             )
         started = time.monotonic()
-        result = self._answer(question)
+        result = self._answer(question, principal)
         if record:
-            result.question_id = self._record(question, result, started)
+            result.question_id = self._record(question, result, started, principal)
         log.info(
             "question.done",
             question_id=result.question_id,
             outcome=result.outcome,
             reason=result.reason,
+            user=principal.username,
             top_score=None if result.top_score is None else round(result.top_score, 2),
             latency_ms=int((time.monotonic() - started) * 1000),
         )
         return result
 
-    def _answer(self, question: str) -> AnswerResult:
+    def _answer(self, question: str, principal: Principal) -> AnswerResult:
         s = self.settings
+        assert self.engine is not None  # noqa: S101 - `ask` always has a database
         with self.engine.begin() as conn:
             found = retrieve(
                 conn,
                 question,
                 self.embedder,
                 self.reranker,
+                principal=principal,
                 candidates=s.retrieval_candidates,
                 rerank=s.rerank_candidates,
             )
+        return self.respond(question, found)
+
+    def respond(self, question: str, found: list[Candidate]) -> AnswerResult:
+        """Gate, prompt, model, guard: everything after retrieval.
+
+        Public so the injection eval can feed it candidates ranked in process.
+        """
+        s = self.settings
         if not found:
             return _refuse(Reason.EMPTY_INDEX, found)
         if found[0].score < s.min_rerank_score:
@@ -209,7 +230,8 @@ class Assistant:
             draft = parse_draft(completion.text)
         except InvalidOutputError:
             return _refuse(Reason.INVALID_MODEL_OUTPUT, found, completion=completion)
-        verdict = check_draft(draft, sources, s.min_sentence_support)
+        hosts = s.link_hosts if self.check_links else None
+        verdict = check_draft(draft, sources, s.min_sentence_support, hosts)
         if verdict.reason is not None:
             return _refuse(verdict.reason, found, verdict.detail, completion)
 
@@ -225,6 +247,7 @@ class Assistant:
                 sources[n - 1].document_id,
                 sources[n - 1].label,
                 sources[n - 1].text,
+                sources[n - 1].access_groups,
             )
             for n, number in numbering.items()
         ]
@@ -241,6 +264,7 @@ class Assistant:
 
     def _reserve(self, day: date, tokens: int) -> bool:
         """Reserve worst-case tokens for one call; False if today's budget would be exceeded."""
+        assert self.engine is not None  # noqa: S101 - checked in __init__
         with self.engine.begin() as conn:
             row = conn.execute(
                 _RESERVE,
@@ -253,11 +277,14 @@ class Assistant:
         return row is not None
 
     def _adjust(self, day: date, delta: int) -> None:
-        if delta:
+        if delta and self.engine is not None:
             with self.engine.begin() as conn:
                 conn.execute(_ADJUST, {"day": day, "delta": delta})
 
-    def _record(self, question: str, result: AnswerResult, started: float) -> int:
+    def _record(
+        self, question: str, result: AnswerResult, started: float, principal: Principal
+    ) -> int:
+        assert self.engine is not None  # noqa: S101 - `ask` always has a database
         with self.engine.begin() as conn:
             return int(
                 conn.execute(
@@ -276,6 +303,7 @@ class Assistant:
                         input_tokens=result.input_tokens,
                         output_tokens=result.output_tokens,
                         latency_ms=int((time.monotonic() - started) * 1000),
+                        asked_by=principal.username,
                     )
                     .returning(Question.id)
                 ).scalar_one()

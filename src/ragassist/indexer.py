@@ -7,6 +7,11 @@ re-leased cannot overwrite the newer run's chunks.
 
 The swap (delete old chunks, insert new ones, mark ready) is one transaction, so a
 question never sees a half-indexed document.
+
+Before anything is embedded, the raw file is scanned for planted instructions and
+hidden text (`ragassist.ingest.scan`). A document with findings is quarantined: its
+chunks are removed and it is never retrieved, until an admin who has read the findings
+releases it (`scan_override`) or deletes it.
 """
 
 from __future__ import annotations
@@ -22,11 +27,17 @@ from ragassist.config import Settings
 from ragassist.db.tables import ChunkRow, Document
 from ragassist.ingest.chunker import CHUNKER_VERSION, chunk_sections
 from ragassist.ingest.loaders import load_sections
+from ragassist.ingest.scan import SCANNER_VERSION, Finding, scan, summary
 from ragassist.ingest.validate import UploadRejectedError, check_upload
 from ragassist.logging import get_logger
 from ragassist.models import Embedder
 
 log = get_logger(__name__)
+
+
+def _finding(raw: dict[str, str]) -> Finding:
+    return Finding(raw["kind"], raw["excerpt"])
+
 
 _LEASE = text(
     """
@@ -47,7 +58,7 @@ _LEASE = text(
 
 def index_version(embedder: Embedder) -> str:
     """Identify how chunks were made; a change makes the worker re-index everything."""
-    return f"{embedder.model_name}+chunker-{CHUNKER_VERSION}"
+    return f"{embedder.model_name}+chunker-{CHUNKER_VERSION}+scan-{SCANNER_VERSION}"
 
 
 @dataclass(frozen=True)
@@ -78,12 +89,12 @@ class Indexer:
         self.now = now
 
     def requeue_stale(self) -> int:
-        """Queue every ready document indexed with another model or chunker version."""
+        """Queue every indexed document made with another model, chunker or scanner version."""
         with self.engine.begin() as conn:
             ids = conn.execute(
                 update(Document)
                 .where(
-                    Document.status == "ready",
+                    Document.status.in_(("ready", "quarantined")),
                     Document.index_version.is_distinct_from(self.version),
                 )
                 .values(status="pending", attempts=0, available_at=func.now())
@@ -121,13 +132,18 @@ class Indexer:
     def _index(self, lease: Lease) -> int | None:
         """Parse, chunk, embed and swap in; None if the lease was lost meanwhile."""
         with self.engine.connect() as conn:
-            content = conn.execute(
-                select(Document.content).where(Document.id == lease.document_id)
-            ).scalar_one()
+            content, override = conn.execute(
+                select(Document.content, Document.scan_override).where(
+                    Document.id == lease.document_id
+                )
+            ).one()
         upload = check_upload(lease.filename, content, self.settings.max_upload_bytes)
-        sections = load_sections(
+        sections = load_sections(  # parses (and rejects) the file before the scan reads it
             upload, self.settings.max_pdf_pages, self.settings.max_extracted_chars
         )
+        findings = [f.to_json() for f in scan(upload)]
+        if findings and not override:
+            return self._quarantine(lease, findings)
         chunks = chunk_sections(sections)
         vectors = self.embedder.embed_passages([c.embedding_text(lease.title) for c in chunks])
         with self.engine.begin() as conn:
@@ -163,6 +179,7 @@ class Indexer:
                 .where(Document.id == lease.document_id)
                 .values(
                     status="ready",
+                    findings=findings,
                     chunk_count=len(chunks),
                     index_version=self.version,
                     error=None,
@@ -172,6 +189,35 @@ class Indexer:
                 )
             )
         return len(chunks)
+
+    def _quarantine(self, lease: Lease, findings: list[dict[str, str]]) -> int | None:
+        """Hold the document back: no chunks, status `quarantined`, findings stored."""
+        with self.engine.begin() as conn:
+            held = conn.execute(
+                update(Document)
+                .where(
+                    Document.id == lease.document_id,
+                    Document.lease_token == lease.token,
+                    Document.status == "indexing",
+                )
+                .values(
+                    status="quarantined",
+                    findings=findings,
+                    chunk_count=0,
+                    index_version=self.version,
+                    error=None,
+                    lease_until=None,
+                    updated_at=func.now(),
+                )
+                .returning(Document.id)
+            ).first()
+            if held is None:
+                log.warning("index.lease_lost", document_id=lease.document_id)
+                return None
+            conn.execute(delete(ChunkRow).where(ChunkRow.document_id == lease.document_id))
+        kinds = summary([_finding(f) for f in findings])
+        log.warning("index.quarantined", document_id=lease.document_id, findings=kinds)
+        return 0
 
     def _finish(self, lease: Lease, **values: object) -> None:
         """Update the document only if this run still holds the lease."""

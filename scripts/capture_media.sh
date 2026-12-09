@@ -17,7 +17,7 @@ docker compose up -d --build --wait
 # Wait until the worker has indexed the demo knowledge base.
 for _ in $(seq 1 30); do
   n=$(docker compose exec -T db psql -U postgres -d rag -tAc \
-    "SELECT count(*) FROM rag.documents WHERE status <> 'ready'")
+    "SELECT count(*) FROM rag.documents WHERE status NOT IN ('ready', 'quarantined')")
   [ "$n" = "0" ] && break
   sleep 2
 done

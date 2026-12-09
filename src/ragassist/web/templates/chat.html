@@ -1,27 +1,32 @@
 {% extends "base.html" %}
+{% block body_class %}chat-page{% endblock %}
 {% block content %}
-<div class="chat-layout">
-  <section class="chat">
-    <div id="log" class="log" aria-live="polite">
-      <div class="msg bot intro">
-        <p>Ask about the employee handbook, benefits or IT help. Every answer cites its
-        sources; if the documents don't clearly answer your question, I'll say so and you can
-        hand it to a person.</p>
-      </div>
+<div class="desk">
+  <section class="conversation" aria-label="Conversation">
+    <div class="reading-as">
+      <p>Reading as <b>{{ me.display_name }}</b>. {{ readable }} document{{ '' if readable == 1 else 's' }} open to your groups:
+        {% for g in me.groups %}<span class="tab g-{{ g }}">{{ groups.get(g, g) }}</span>{% endfor %}</p>
+      <p class="small">Documents outside your groups are never searched, so an answer never hints that one exists.</p>
     </div>
-    <form id="ask" class="ask" autocomplete="off">
-      <input id="question" name="question" type="text" maxlength="500" required
-             placeholder="Ask a question…" aria-label="Question">
+    <ol id="log" class="log" aria-live="polite">
+      <li class="empty" id="empty">
+        <p>Ask about leave, expenses, benefits, IT help, or anything your groups' documents cover.</p>
+        <div class="examples">
+          {% for q in examples %}<button type="button" class="example">{{ q }}</button>{% endfor %}
+        </div>
+      </li>
+    </ol>
+    <form id="ask" class="ask" autocomplete="off" data-csrf="{{ csrf }}">
+      <label for="question" class="sr">Your question</label>
+      <input id="question" name="question" type="text" maxlength="500" required placeholder="Ask a question">
       <button type="submit">Ask</button>
     </form>
-    <div class="examples">
-      {% for q in examples %}<button type="button" class="example">{{ q }}</button>{% endfor %}
-    </div>
   </section>
-  <aside class="sources-panel">
-    <h2>Sources</h2>
-    <div id="sources" class="muted">Citations of the latest answer appear here.</div>
+  <aside class="shelf" aria-labelledby="shelf-h">
+    <h2 id="shelf-h">Cited passages</h2>
+    <div id="sources" class="shelf-empty">The passages behind the latest answer appear here, each with the groups that may read its document.</div>
   </aside>
 </div>
+<script type="application/json" id="group-labels">{{ groups | tojson }}</script>
 <script src="/static/chat.js"></script>
 {% endblock %}
