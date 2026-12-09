@@ -77,6 +77,7 @@ jobs:
           MIGRATIONS_DATABASE_URL: postgresql+psycopg://rag_owner:ci-only-owner@localhost:5432/rag
         run: |
           uv run alembic upgrade head
+          ADMIN_PASSWORD=ci-only-admin DEMO_PASSWORD=ci-only-demo uv run rag users data/users.yaml
           DATABASE_URL=postgresql+psycopg://rag_web:ci-only-web@localhost:5432/rag uv run rag seed
           DATABASE_URL=postgresql+psycopg://rag_worker:ci-only-worker@localhost:5432/rag uv run rag index
           DATABASE_URL=postgresql+psycopg://rag_web:ci-only-web@localhost:5432/rag uv run rag eval --out /tmp/eval
